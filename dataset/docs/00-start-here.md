@@ -10,11 +10,11 @@ Read the pages in order. Each one builds on the one before.
 | 02 | [Seeds](02-seeds.md) | Where does the data come from? (`seeds/`) |
 | 03 | [Build](03-build.md) | How do seeds become thousands of rows? (`build.py`) |
 | 04 | [Validate](04-validate.md) | How do we catch mistakes? (`validate.py`) |
-| 05 | [Prompt format and export](05-prompt-format-and-export.md) | What exactly does the model see? (`prompt_format.py`, `export.py`) |
+| 05 | [Prompt format and export](05-prompt-format-and-export.md) | What exactly does the model see? (`training/prompt_format.py`, `export.py`) |
 | 06 | [Data files](06-data-files.md) | What is inside `data/`? |
 | 07 | [How-to recipes](07-how-to.md) | How do I add tasks, fix errors, add refusals? |
 | 08 | [Prepare](08-prepare.md) | How are the final training files made? (`prepare.py`) |
-| 09 | [Eval with Ollama](09-eval.md) | How do I score a model on the eval set? (`eval_ollama.py`) |
+| 09 | [Eval with Ollama](09-eval.md) | How do I score a model on the eval set? (moved to `eval/`: [eval/README.md](../../eval/README.md)) |
 | 10 | [Model variants](10-variants.md) | How does each model learn its own name (`shelp:s135`, `shelp:g270`) and get its chat layout? (`make_variants.py`) |
 
 > **Viewing the diagrams.** Most diagrams are written in *Mermaid*, a text
@@ -97,12 +97,16 @@ dataset/
 │   └── identity.py      questions about shelp itself (name, creator, what it does)
 ├── build.py             seeds  →  data/train.jsonl, data/eval.jsonl, data/stats.json
 ├── validate.py          checks data/*.jsonl, prints OK or a list of errors
-├── prompt_format.py     the exact text layout the model reads and writes (shared with the CLI later)
 ├── prepare.py           data/*.jsonl  →  data/final/ (checked, balanced, train/valid/test, SmolLM2 chat format)
 ├── make_variants.py     data/final/  →  data/variants/<model>/ (model name filled in, per-model chat layout)
 ├── variants.py          model names shelp:s135, shelp:g270 and the paths derived from them
 ├── export.py            data/*.jsonl  →  data/export/*.jsonl (other formats, optional)
 └── data/                OUTPUT: generated, never edit by hand, rebuild any time
+
+Next to dataset/ (repository root):
+training/prompt_format.py   the exact text layout the model reads and writes (shared with the app)
+eval/eval_ollama.py         scores models in Ollama; results in eval/results/
+models/<slug>/              Modelfiles + model card; the GGUF itself is a release asset
 ```
 
 **Rule of thumb:** you only ever edit files in `seeds/`. Everything in `data/` is

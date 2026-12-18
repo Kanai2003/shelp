@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Never build with -C target-cpu=native: llama-cpp-sys-2 then turns GGML_NATIVE
+  # on and the binary only runs on CPUs like the build machine's.
+  RUSTFLAGS: ""
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-14]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake clang libclang-dev
+
+      - name: Install build dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: command -v cmake >/dev/null || brew install cmake
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy (warnings reported, not fatal)
+        run: cargo clippy --locked --all-targets
+
+      - name: cargo test
+        # Model end-to-end tests skip themselves unless SHELP_TEST_MODEL_DIR is set.
+        run: cargo test --locked
+
+      - name: Third-party license list is up to date
+        if: runner.os == 'Linux'
+        run: scripts/third-party-licenses.sh --check
+
+  deb:
+    name: Debian package (structure)
+    # Builds shelp_amd64.deb from a release binary and runs the model-free structural checks.
+    # The model packages need the models-v1 download and are covered by release.yml.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake clang libclang-dev
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          key: deb-amd64
+
+      - name: Build release binary
+        working-directory: app
+        run: cargo build --release --locked
+
+      - name: Build shelp .deb
+        run: |
+          packaging/deb/build-deb.sh --binary app/target/release/shelp --arch amd64 --out dist
+          echo "Depends: $(dpkg-deb -f dist/shelp_amd64.deb Depends)"
+
+      - name: Structural checks
+        run: packaging/deb/test-debs.sh --dir dist --require shelp_amd64.deb dist/shelp_amd64.deb
+
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install shellcheck and zsh
+        run: sudo apt-get update && sudo apt-get install -y shellcheck zsh
+
+      - name: shellcheck
+        run: |
+          mapfile -t files < <(
+            find packaging app/scripts -type f -name '*.sh' 2>/dev/null
+            ls app/shell/shelp.bash 2>/dev/null
+          )
+          if [ "${#files[@]}" -eq 0 ]; then echo "no shell scripts found"; exit 0; fi
+          printf '%s\n' "${files[@]}"
+          shellcheck --severity=warning "${files[@]}"
+
+      - name: Syntax check (bash -n / sh -n / zsh -n)
+        run: |
+          status=0
+          while IFS= read -r f; do
+            case "$f" in
+              *.zsh) zsh -n "$f" || status=1 ;;
+              *)     bash -n "$f" || status=1 ;;
+            esac
+          done < <(find packaging app/scripts app/shell -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.zsh' \) 2>/dev/null)
+          # install.sh is piped into `sh`, so it must parse as POSIX sh too.
+          if [ -f packaging/install.sh ]; then
+            sh -n packaging/install.sh || status=1
+            command -v dash >/dev/null && { dash -n packaging/install.sh || status=1; }
+          fi
+          exit $status
+
+      - name: install.sh tests
+        run: |
+          if [ -f packaging/tests/install_sh_test.sh ]; then
+            bash packaging/tests/install_sh_test.sh
+          else
+            echo "::warning::packaging/tests/install_sh_test.sh not found, skipped"
+          fi
+
+  python:
+    name: Python (dataset, training, eval)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Byte-compile every Python file
+        run: |
+          dirs=""
+          for d in dataset training eval models packaging; do [ -d "$d" ] && dirs="$dirs $d"; done
+          [ -n "$dirs" ] || { echo "no Python directories"; exit 0; }
+          find $dirs -name '*.py' -not -path '*/.venv/*' -print0 | xargs -0 -r python -m py_compile
+          echo "compiled: $(find $dirs -name '*.py' -not -path '*/.venv/*' | wc -l) files"
+
+      - name: Prompt format module imports
+        run: |
+          find dataset training -name prompt_format.py 2>/dev/null | while IFS= read -r f; do
+            python -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import prompt_format; print(sys.argv[1] + "/prompt_format.py OK")' "$(dirname "$f")"
+          done

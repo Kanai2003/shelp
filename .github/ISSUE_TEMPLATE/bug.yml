@@ -1,0 +1,24 @@
+name: Bug report
+description: shelp crashes, hangs, fails to install, or the shell hook misbehaves.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Commands and their full output (`shelp --version`, `shelp status`, `shelp models` help too).
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS and version, CPU architecture, shell, install method (.deb, install.sh, Homebrew, source).
+    validations:
+      required: true

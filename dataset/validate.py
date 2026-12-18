@@ -29,6 +29,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+# prompt_format.py (the training prompt layout, shared with the app) lives in training/.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "training"))
 from prompt_format import VARIANT, assistant_message, fill_variant, parse_assistant
 from variants import LONGEST_NAME
 

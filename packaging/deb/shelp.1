@@ -1,0 +1,100 @@
+.TH SHELP 1 "2026" "shelp 0.1.0" "User Commands"
+.SH NAME
+shelp \- turn a plain-English request into a shell command (preview)
+.SH SYNOPSIS
+.B shelp
+[\fIOPTIONS\fR] \fIrequest words\fR...
+.br
+.B shelp init
+.RB { bash | zsh }
+.br
+.B shelp
+.RB { status | stop | models }
+.br
+.B shelp daemon
+[\fB\-\-idle\-timeout\fR \fISECS\fR]
+.SH DESCRIPTION
+.B shelp
+turns a plain-English request into a single shell command using a tiny
+fine-tuned language model that runs locally. It prints the command with a
+safety rating
+.RI ( safe ", " confirm )
+and a one-line explanation.
+.B shelp never runs the command itself.
+.PP
+The first request starts a per-user background daemon that keeps the model
+loaded; it exits by itself after an idle timeout (300 seconds by default).
+.SH OPTIONS
+.TP
+.BR \-\-model " g270|s135"
+Model to use (default g270). Models are provided by the
+.B shelp-model-g270
+and
+.B shelp-model-s135
+packages.
+.TP
+.BR \-\-os " debian|macos"
+Target operating system for the command (default: detected).
+.TP
+.BR \-\-shell " bash|zsh"
+Target shell (default: detected).
+.TP
+.B \-\-json
+Print the answer as JSON.
+.TP
+.B \-\-raw
+Print the raw model answer.
+.TP
+.B \-\-hook
+Used by the shell hook: print the answer card to standard error and only the
+command to standard output.
+.SH COMMANDS
+.TP
+.BI "init " shell
+Print the shell hook for bash or zsh. With the hook installed, the suggested
+command is placed on your next prompt line, unexecuted, for you to review,
+edit and run:
+.RS
+.nf
+bash (~/.bashrc):  eval "$(shelp init bash)"
+zsh  (~/.zshrc):   eval "$(shelp init zsh)"
+.fi
+.RE
+.TP
+.B status
+Show whether the daemon is running and which model is loaded.
+.TP
+.B stop
+Stop the daemon.
+.TP
+.B models
+List the known models, whether they are installed, and their paths.
+.TP
+.B daemon
+Run the daemon in the foreground (normally started automatically).
+.PP
+Use
+.B shelp \-\- status
+to ask about the word "status" instead of running the subcommand.
+.SH ENVIRONMENT
+.TP
+.B SHELP_MODEL
+Default model (g270 or s135).
+.TP
+.B SHELP_IDLE_TIMEOUT
+Daemon idle timeout in seconds.
+.TP
+.B SHELP_MODEL_DIR
+Extra directory searched first for model files.
+.SH FILES
+.TP
+.I ~/.config/shelp/config.toml
+User configuration (honours $XDG_CONFIG_HOME): model, idle_timeout, os, shell.
+.TP
+.I /usr/share/shelp/models/
+System-wide model files (shelp-g270.gguf, shelp-s135.gguf).
+.SH EXIT STATUS
+0 when a command was suggested, 2 when no command was given (blocked or not a
+shell task), 1 on error.
+.SH SEE ALSO
+https://github.com/shelp-cli/shelp

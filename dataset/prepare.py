@@ -30,9 +30,12 @@ import re
 import shutil
 import string
 import subprocess
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+# prompt_format.py (the training prompt layout, shared with the app) lives in training/.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "training"))
 from prompt_format import SYSTEM_PROMPT, assistant_message, parse_assistant, user_message
 
 HERE = Path(__file__).parent

@@ -22,8 +22,12 @@ python3 prepare.py    # -> data/final/{train,valid,test}.jsonl: checked, balance
 python3 make_variants.py  # -> data/variants/shelp-s135/, shelp-g270/: one copy per model (see docs/10-variants.md)
 python3 check_ready.py  # go/no-go before training (needs: pip install datasets transformers)
 python3 export.py     # optional: other formats in data/export/
-python3 eval_ollama.py  # score Ollama models on the test split (see docs/09-eval.md)
+python3 ../eval/eval_ollama.py  # score Ollama models on the test split (see ../eval/README.md)
 ```
+
+Related folders at the repository root: `training/` (notebooks, guides, and
+`prompt_format.py`, the shared prompt layout), `eval/` (the scorer and its results),
+`models/` (Modelfiles, model cards, `download.sh`; the GGUFs are release assets).
 
 No dependencies beyond Python 3.10+ and bash.
 
@@ -90,9 +94,9 @@ explanation: Stops the process listening on port 3000.
 ```
 
 Commands are full of quotes and backslashes. JSON would make a 135M model
-escape them, and it would get that wrong. `prompt_format.py` holds the layout
-and the parser. **The CLI must import the same file** so it asks in exactly
-the format the model was trained on.
+escape them, and it would get that wrong. `training/prompt_format.py` holds the
+layout and the parser. **The app must use exactly the same layout** so it asks in
+exactly the format the model was trained on (`app/src/prompt.rs` mirrors it byte for byte).
 
 **Noise.** About 15% of training rows get a copy with a typo ("shwo"), a capital
 first letter, or a trailing `?`, because real users type that way. File names
@@ -214,14 +218,19 @@ dataset/
   build.py          seeds -> data/train.jsonl, data/eval.jsonl, data/stats.json
   validate.py       sanity checks (run after every build)
   prepare.py        -> data/final/{train,valid,test}.jsonl, checked + balanced (train on these)
-  make_variants.py  -> data/variants/<model>/: name filled in, per-model chat layout, + Modelfile
+  make_variants.py  -> data/variants/<model>/: name filled in, per-model chat layout,
+                    + ../models/<slug>/Modelfile and Modelfile.mac
   variants.py       the model names (shelp:s135, shelp:g270) and every path derived from them
   check_ready.py    final go/no-go check before training
   DATASET_MANIFEST.json  hashes of data/final/*, committed to pin the exact data
   export.py         -> data/export/ in chat or prompt/completion format
-  prompt_format.py  exact model input/output layout + parser (shared with CLI)
   seeds/            the hand-written tasks, one file per area
     common.py       Task type, T()/R() helpers, slot value pools
   data/             generated; rebuild any time, don't hand-edit
-  models/           trainer output, GGUF files, Modelfiles (generated, not in git)
+
+Used from elsewhere in the repository:
+  ../training/prompt_format.py  exact model input/output layout + parser (shared with the app);
+                                every script here adds ../training to sys.path to import it
+  ../eval/eval_ollama.py        scores Ollama models (results in ../eval/results/)
+  ../models/<slug>/             Modelfiles + model card (committed), GGUF (release asset, not in git)
 ```

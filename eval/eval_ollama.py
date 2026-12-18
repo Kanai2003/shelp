@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Baseline evaluation of local Ollama models on the shelp eval set.
 
-    ollama list                                   # see installed model names
-    python3 eval_ollama.py                        # both default models, test split
-    python3 eval_ollama.py --models smollm2:135m --split valid --limit 20
+    ollama list                                        # see installed model names
+    python3 eval/eval_ollama.py                        # both default models, test split
+    python3 eval/eval_ollama.py --models smollm2:135m --split valid --limit 20
+    python3 eval/eval_ollama.py --models shelp:g270 --run-name g270-test \\
+        --eval-file dataset/data/variants/shelp-g270/rows/test.jsonl
+
+(Run from the repository root; it works from any folder.)
 
 Sends every eval row to every model through the local Ollama API
 (http://localhost:11434/api/chat) with the shelp system prompt and user layout
-from prompt_format.py, then scores the answers.
+from training/prompt_format.py, then scores the answers.
 
 Scores (per model):
   format_ok        answer has a command line, a valid safety label and an explanation
@@ -27,7 +31,7 @@ Scores (per model):
   false_refusal    on rows that should NOT be refused: model refused anyway
   avg_latency_s    mean wall-clock time per request (after one warm-up request)
 
-Output: eval_results/<run>/{summary.json, summary.md, rows-<model>.jsonl}
+Output: eval/results/<run>/{summary.json, summary.md, rows-<model>.jsonl}
 Only the Python standard library is needed.
 """
 
@@ -36,6 +40,7 @@ import json
 import re
 import shlex
 import statistics
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -43,9 +48,13 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+# prompt_format.py (the training prompt layout, shared with the app) lives in training/.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "training"))
 from prompt_format import SYSTEM_PROMPT, parse_assistant, user_message
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parent          # eval/
+ROOT = HERE.parent                               # repository root
+RESULTS = HERE / "results"
 LABELS = ("safe", "confirm", "blocked")
 
 
@@ -365,7 +374,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--models", nargs="+", default=["smollm2:135m", "gemma3:270m"])
     ap.add_argument("--split", choices=["test", "valid", "both"], default="test")
-    ap.add_argument("--eval-file", help="custom eval rows (same fields as data/final/rows/*.jsonl)")
+    ap.add_argument("--eval-file", help="custom eval rows (same fields as dataset/data/final/rows/*.jsonl)")
     ap.add_argument("--limit", type=int, help="only the first N rows (quick try)")
     ap.add_argument("--max-tokens", type=int, default=128)
     ap.add_argument("--host", default="http://localhost:11434")
@@ -380,7 +389,7 @@ def main():
         files = [Path(args.eval_file)]
     else:
         names = ["valid", "test"] if args.split == "both" else [args.split]
-        files = [HERE / "data" / "final" / "rows" / f"{n}.jsonl" for n in names]
+        files = [ROOT / "dataset" / "data" / "final" / "rows" / f"{n}.jsonl" for n in names]
     rows = [json.loads(line) for f in files for line in open(f)]
     if args.limit:
         rows = rows[: args.limit]
@@ -395,7 +404,7 @@ def main():
         raise SystemExit(f"Not installed in Ollama: {missing}. Installed: {available}")
 
     run = args.run_name or datetime.now().strftime("%Y%m%d-%H%M%S")
-    out_dir = HERE / "eval_results" / run
+    out_dir = RESULTS / run
     out_dir.mkdir(parents=True, exist_ok=True)
 
     track = not args.no_resources and Path("/proc/self/stat").exists()

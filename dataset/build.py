@@ -12,9 +12,12 @@ import argparse
 import json
 import random
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
+# prompt_format.py (the training prompt layout, shared with the app) lives in training/.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "training"))
 from seeds import ALL_TASKS
 from seeds.common import POOLS, SHELLS
 

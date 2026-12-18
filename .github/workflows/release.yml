@@ -1,0 +1,538 @@
+name: Release
+
+# Builds, tests and publishes a shelp release.
+#   git tag v0.1.0 && git push origin v0.1.0      (or run this workflow by hand with a tag)
+# The model files come from the one-time `models-v1` release (see README, "Maintainers").
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build and publish (for example v0.1.0). It must already exist."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  CARGO_TERM_COLOR: always
+  # Portable binaries: never -C target-cpu=native (it would turn GGML_NATIVE on).
+  RUSTFLAGS: ""
+
+jobs:
+  build-linux:
+    name: Build Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ubuntu-22.04: older glibc, so the binary runs on more distros.
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Version from tag
+        id: v
+        run: |
+          version="${TAG#v}"
+          crate="$(sed -n 's/^version *= *"\(.*\)"/\1/p' app/Cargo.toml | head -n1)"
+          if [ "$version" != "$crate" ]; then
+            echo "::error::tag $TAG does not match app/Cargo.toml version $crate"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake clang libclang-dev
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          key: release-${{ matrix.arch }}
+
+      - name: Unit tests
+        working-directory: app
+        run: cargo test --release --locked
+
+      - name: Build release binary
+        working-directory: app
+        run: cargo build --release --locked
+
+      - name: Show binary info
+        run: |
+          file app/target/release/shelp
+          app/target/release/shelp --version || true
+
+      - name: Check glibc requirement (must be <= 2.35)
+        # The .deb must install on Ubuntu 22.04+ and Debian 12+. A newer runner image (or a
+        # build on a newer host) would silently raise the libc6 minimum.
+        run: |
+          max="$(objdump -T app/target/release/shelp | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)"
+          [ -n "$max" ] || { echo "::error::no GLIBC symbol versions found in the binary"; exit 1; }
+          need="${max#GLIBC_}"
+          echo "highest glibc symbol version needed: $need"
+          if [ "$(printf '%s\n%s\n' "$need" 2.35 | sort -V | tail -1)" != "2.35" ]; then
+            echo "::error::binary needs $max, newer than GLIBC_2.35 (Ubuntu 22.04). Build on ubuntu-22.04."
+            exit 1
+          fi
+
+      - name: Build shelp .deb
+        run: |
+          packaging/deb/build-deb.sh --binary app/target/release/shelp \
+            --arch "${{ matrix.arch }}" --version "${{ steps.v.outputs.version }}" --out dist
+          ls -l dist
+          echo "Depends: $(dpkg-deb -f "dist/shelp_${{ matrix.arch }}.deb" Depends)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: dist/shelp_${{ matrix.arch }}.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos:
+    name: Build macOS arm64
+    runs-on: macos-14
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install build dependencies
+        run: command -v cmake >/dev/null || brew install cmake
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          key: release-macos-arm64
+
+      - name: Unit tests
+        working-directory: app
+        run: cargo test --release --locked
+
+      - name: Build release binary
+        working-directory: app
+        run: cargo build --release --locked
+
+      - name: Show binary info
+        run: |
+          file app/target/release/shelp
+          otool -L app/target/release/shelp
+          app/target/release/shelp --version || true
+
+      - name: Build tarball
+        run: |
+          packaging/macos/build-tarball.sh --binary app/target/release/shelp \
+            --version "${TAG#v}" --out dist
+          ls -l dist
+          tar -tzf dist/shelp-macos-arm64.tar.gz
+
+      - name: Download the g270 model (release models-v1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          packaging/stage-models.sh --only g270 --download
+          ls -l dist/models
+
+      - name: Build installer package (.pkg, g270 bundled, unsigned)
+        run: |
+          packaging/macos/build-pkg.sh --binary app/target/release/shelp --model-dir dist/models \
+            --version "${TAG#v}" --out dist
+          ls -l dist
+          pkgutil --check-signature dist/shelp-macos-arm64.pkg || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: |
+            dist/shelp-macos-arm64.tar.gz
+            dist/shelp-macos-arm64.pkg
+          if-no-files-found: error
+          retention-days: 7
+
+  models:
+    name: Model packages
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Download model files (release models-v1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          packaging/stage-models.sh --download
+          ls -l dist/models
+          (cd dist/models && sha256sum -c SHA256SUMS)
+
+      - name: Build model .debs
+        run: |
+          for key in g270 s135; do
+            packaging/deb/build-model-deb.sh --model "$key" --gguf "dist/models/shelp-$key.gguf" --out dist
+          done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-debs
+          path: dist/shelp-model-*_all.deb
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-gguf
+          path: dist/models/
+          if-no-files-found: error
+          retention-days: 3
+
+  e2e-linux:
+    name: End-to-end Linux ${{ matrix.arch }}
+    needs: [build-linux, models]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: deb-${{ matrix.arch }}
+          path: dist
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: model-debs
+          path: dist
+
+      - name: Structural checks on the packages
+        run: |
+          ls -l dist
+          packaging/deb/test-debs.sh --dir dist \
+            --require "shelp_${{ matrix.arch }}.deb,shelp-model-g270_all.deb,shelp-model-s135_all.deb"
+
+      - name: Install shelp + default model
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "./dist/shelp_${{ matrix.arch }}.deb" ./dist/shelp-model-g270_all.deb
+          command -v shelp
+          shelp --version || true
+          shelp models
+          test -f /usr/share/man/man1/shelp.1.gz || { echo "::error::man page not installed"; exit 1; }
+
+      - name: Ask (default model g270)
+        run: |
+          set +e
+          out="$(shelp what is my ip address)"; rc=$?
+          set -e
+          printf '%s\n' "$out"
+          [ "$rc" -eq 0 ] || { echo "::error::exit code $rc"; exit 1; }
+          printf '%s' "$out" | grep -q 'hostname -I' || echo "::warning::expected 'hostname -I' (reference answer), got something else"
+          json="$(shelp --json what is my ip address)"
+          printf '%s\n' "$json"
+          printf '%s' "$json" | grep -q '"safety"' || { echo "::error::no safety field in --json output"; exit 1; }
+
+      - name: Hook mode prints only the command on stdout
+        run: |
+          cmd="$(shelp --hook --shell bash what is my ip address 2>/dev/null)"
+          printf 'stdout: %s\n' "$cmd"
+          if [ -z "$cmd" ] || [ "$(printf '%s\n' "$cmd" | wc -l)" -ne 1 ]; then
+            echo "::error::--hook must print exactly one command line on stdout"; exit 1
+          fi
+          shelp init bash > /tmp/shelp-hook.bash && bash -n /tmp/shelp-hook.bash
+
+      - name: Daemon status
+        run: shelp status
+
+      - name: Optional model s135
+        run: |
+          sudo apt-get install -y ./dist/shelp-model-s135_all.deb
+          set +e
+          out="$(shelp --model s135 --json what is my ip address)"; rc=$?
+          set -e
+          printf '%s\n' "$out"
+          [ "$rc" -eq 0 ] || { echo "::error::exit code $rc"; exit 1; }
+          printf '%s' "$out" | grep -q '"safety"' || { echo "::error::no safety field in --json output"; exit 1; }
+          shelp status
+
+      - name: Blocked / non-command requests exit 2, not 1
+        run: |
+          set +e
+          shelp who made you >/dev/null; rc=$?
+          set -e
+          echo "exit code: $rc"
+          [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]
+
+      - name: Stop daemon
+        if: always()
+        run: shelp stop || true
+
+      - name: Uninstall
+        run: |
+          sudo apt-get remove -y shelp shelp-model-g270 shelp-model-s135
+          if command -v shelp; then echo "::error::shelp still installed"; exit 1; fi
+          if [ -e /usr/share/shelp/models/shelp-g270.gguf ]; then echo "::error::model file left behind"; exit 1; fi
+
+  e2e-macos:
+    name: End-to-end macOS arm64
+    needs: [build-macos, models]
+    runs-on: macos-14
+    steps:
+      # Checkout first: it cleans the workspace, which would delete downloaded artifacts.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: macos-arm64
+          path: dist
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: model-gguf
+          path: dist/models
+
+      - name: Unpack tarball
+        run: |
+          mkdir -p unpacked
+          tar -xzf dist/shelp-macos-arm64.tar.gz -C unpacked
+          bin="$(find unpacked -type f -name shelp -perm -u+x | head -n1)"
+          [ -n "$bin" ] || { echo "::error::no shelp binary in tarball"; exit 1; }
+          echo "SHELP_BIN=$PWD/$bin" >> "$GITHUB_ENV"
+          echo "SHELP_MODEL_DIR=$PWD/dist/models" >> "$GITHUB_ENV"
+          "$PWD/$bin" --version || true
+
+      - name: Ask (g270 and s135)
+        run: |
+          "$SHELP_BIN" models
+          for model in g270 s135; do
+            set +e
+            out="$("$SHELP_BIN" --model "$model" --json what is my ip address)"; rc=$?
+            set -e
+            printf '%s\n' "$out"
+            [ "$rc" -eq 0 ] || { echo "::error::$model exit code $rc"; exit 1; }
+            printf '%s' "$out" | grep -q '"safety"' || { echo "::error::$model: no safety field in --json output"; exit 1; }
+            printf '%s' "$out" | grep -q 'ipconfig getifaddr' || echo "::warning::$model: expected 'ipconfig getifaddr en0'"
+          done
+          "$SHELP_BIN" init zsh > /tmp/shelp-hook.zsh && zsh -n /tmp/shelp-hook.zsh
+          "$SHELP_BIN" status
+
+      - name: Stop tarball daemon
+        if: always()
+        run: '"$SHELP_BIN" stop || true'
+
+      - name: Install the .pkg
+        run: |
+          sudo installer -pkg dist/shelp-macos-arm64.pkg -target /
+          pkgutil --pkg-info io.github.shelp-cli.shelp
+          ls -l /usr/local/bin/shelp /usr/local/share/shelp/models/shelp-g270.gguf
+
+      - name: Ask with the installed .pkg (bundled g270)
+        # env -u: use only the model the .pkg installed, not dist/models from the tarball test.
+        run: |
+          set +e
+          out="$(env -u SHELP_MODEL_DIR /usr/local/bin/shelp what is my ip address)"; rc=$?
+          set -e
+          printf '%s\n' "$out"
+          [ "$rc" -eq 0 ] || { echo "::error::pkg: exit code $rc"; exit 1; }
+          json="$(env -u SHELP_MODEL_DIR /usr/local/bin/shelp --json what is my ip address)"
+          printf '%s\n' "$json"
+          printf '%s' "$json" | grep -q '"safety"' || { echo "::error::pkg: no safety field in --json output"; exit 1; }
+          env -u SHELP_MODEL_DIR /usr/local/bin/shelp models
+          env -u SHELP_MODEL_DIR /usr/local/bin/shelp stop || true
+
+      - name: Uninstall the .pkg
+        run: |
+          sudo sh packaging/macos/uninstall.sh -y
+          if [ -e /usr/local/bin/shelp ] || [ -e /usr/local/share/shelp ]; then
+            echo "::error::files left behind after uninstall"; exit 1
+          fi
+          if pkgutil --pkg-info io.github.shelp-cli.shelp >/dev/null 2>&1; then
+            echo "::error::package receipt still present"; exit 1
+          fi
+
+  publish:
+    name: Publish GitHub release
+    needs: [build-linux, build-macos, models, e2e-linux, e2e-macos]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: deb-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: model-debs
+          path: dist
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: macos-arm64
+          path: dist
+
+      - name: Collect assets and checksums
+        run: |
+          cp packaging/install.sh dist/install.sh
+          cd dist
+          files=(shelp_amd64.deb shelp_arm64.deb shelp-model-g270_all.deb shelp-model-s135_all.deb
+                 shelp-macos-arm64.pkg shelp-macos-arm64.tar.gz install.sh)
+          for f in "${files[@]}"; do
+            [ -f "$f" ] || { echo "::error::missing asset $f"; exit 1; }
+          done
+          # Run inside dist/ so every line is "<sha256>  <bare file name>".
+          sha256sum "${files[@]}" > SHA256SUMS
+          if grep -q / SHA256SUMS; then echo "::error::SHA256SUMS must use bare file names"; exit 1; fi
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+          ls -l
+
+      - name: Release metadata
+        id: meta
+        run: |
+          version="${TAG#v}"
+          # Only tags with a pre-release suffix (v0.2.0-rc.1) are GitHub pre-releases.
+          # 0.x versions are previews, but they are published as normal releases so that
+          # .../releases/latest/download/<asset> (used by install.sh) points at them:
+          # GitHub never treats a pre-release as "latest".
+          case "$version" in
+            *-*) prerelease=true ;;
+            *)   prerelease=false ;;
+          esac
+          case "$version" in
+            0.*) title="shelp $version (preview)" ;;
+            *)   title="shelp $version" ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          {
+            case "$version" in
+              0.*) echo "> **$version is a preview.** The v1 models get about 45% of held-out requests exactly right. Always read the command before you run it." ; echo ;;
+            esac
+            cat <<'EOF'
+          ## Install
+
+          **Debian 12+ / Ubuntu 22.04+ (amd64, arm64).** Download `shelp_amd64.deb` (or `shelp_arm64.deb`) and `shelp-model-g270_all.deb` below, then install both in one command (apt cannot resolve shelp's dependency on the model package from a separate file):
+
+          ```sh
+          sudo apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb
+          ```
+
+          **macOS 13+ (Apple Silicon).** Download `shelp-macos-arm64.pkg` (model included) and double-click it. It is not signed yet: the first time, macOS blocks it; open System Settings > Privacy & Security and click "Open Anyway". Or from a terminal:
+
+          ```sh
+          sudo installer -pkg shelp-macos-arm64.pkg -target /
+          ```
+
+          Also available: Homebrew (`brew tap shelp-cli/tap && brew install shelp`), and `install.sh` (`curl -fsSL https://github.com/shelp-cli/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model. `shelp-macos-arm64.tar.gz` is the binary without a model, used by Homebrew.
+
+          Model weights: `shelp-model-g270` (and the model in the .pkg) is a modified derivative of Gemma 3 270M. Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy. `shelp-model-s135` is derived from SmolLM2-135M-Instruct (Apache-2.0).
+
+          Verify downloads with `sha256sum -c SHA256SUMS --ignore-missing` (macOS: `shasum -a 256 -c SHA256SUMS --ignore-missing`).
+          EOF
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          TITLE: ${{ steps.meta.outputs.title }}
+        run: |
+          assets=(dist/shelp_amd64.deb dist/shelp_arm64.deb dist/shelp-model-g270_all.deb
+                  dist/shelp-model-s135_all.deb dist/shelp-macos-arm64.pkg dist/shelp-macos-arm64.tar.gz
+                  dist/install.sh dist/SHA256SUMS)
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" --title "$TITLE" "${flags[@]}"
+          else
+            gh release create "$TAG" "${assets[@]}" --verify-tag --title "$TITLE" \
+              --notes-file release-notes.md --generate-notes "${flags[@]}"
+          fi
+
+  tap-update:
+    name: Update Homebrew tap
+    needs: publish
+    if: needs.publish.outputs.prerelease != 'true'
+    runs-on: macos-14
+    steps:
+      - name: Check for tap token
+        id: token
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -n "$TAP_TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::HOMEBREW_TAP_TOKEN is not set; update the tap by hand (see README)."
+               echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v5
+        if: steps.token.outputs.present == 'true'
+        with:
+          ref: ${{ env.TAG }}
+          path: shelp
+
+      - uses: actions/checkout@v5
+        if: steps.token.outputs.present == 'true'
+        with:
+          repository: shelp-cli/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      - name: Update formula
+        if: steps.token.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: shelp/packaging/update-formula.sh --version "${TAG#v}" --from-release --tap-dir "$PWD/tap"
+
+      - name: Commit and push
+        if: steps.token.outputs.present == 'true'
+        working-directory: tap
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "formula already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "shelp ${TAG#v}"
+          git push

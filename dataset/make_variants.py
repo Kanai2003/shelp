@@ -10,16 +10,21 @@ identity answers say "{variant}" where the model's own name goes. This step:
        gemma   (Gemma 3)  no system role: the system prompt goes at the top
                           of the user turn, separated by a blank line, which
                           is exactly what Gemma's own chat template does
-  3. writes models/<slug>/Modelfile, so after training and GGUF conversion
-     `ollama create shelp:s135 -f models/shelp-s135/Modelfile` gives the model
-     its tag, its chat template and the shelp system prompt.
+  3. writes models/<slug>/Modelfile (debian/bash) and Modelfile.mac
+     (macos/zsh) at the repository root, so after training and GGUF conversion
+     `ollama create shelp:s135 -f models/shelp-s135/Modelfile` gives a model
+     that answers a bare request with the exact training prompt.
+     The Modelfile always says `FROM ./<slug>.gguf`: the release asset name
+     (models/download.sh --for-ollama saves it there). It never depends on
+     which other files happen to be in the folder, so the committed Modelfiles
+     are the same on every machine.
 
 Output for each variant (names come from variants.py):
 
     data/variants/<slug>/train.jsonl valid.jsonl test.jsonl   trainer input
-    data/variants/<slug>/rows/valid.jsonl test.jsonl          for eval_ollama.py --eval-file
+    data/variants/<slug>/rows/valid.jsonl test.jsonl          for eval/eval_ollama.py --eval-file
     data/variants/<slug>/manifest.json                        names, sizes, SHA-256
-    models/<slug>/Modelfile                                   for ollama create
+    ../models/<slug>/Modelfile, Modelfile.mac                 for ollama create (committed)
 
 Usage:
     python3 make_variants.py                       # every variant
@@ -33,61 +38,50 @@ import json
 import sys
 from pathlib import Path
 
-from prompt_format import SYSTEM_PROMPT, VARIANT, fill_variant
-from variants import HERE, VARIANTS
+# prompt_format.py (the training prompt layout, shared with the app) lives in training/.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "training"))
+from prompt_format import SYSTEM_PROMPT, VARIANT, fill_variant, user_message
+from variants import HERE, ROOT, VARIANTS
 
 FINAL = HERE / "data" / "final"
 SPLITS = ("train", "valid", "test")
 MAX_TOKENS = 512
 
-# Ollama chat templates, copied from the official smollm2 and gemma3 models so
-# the fine-tuned model sees at inference the same layout it was trained on.
-OLLAMA = {
+# Ollama chat templates. Each one renders exactly the text training used
+# (see convert() below and training/prompt_format.py), so `ollama run` works with a bare
+# request. Two modes in one template:
+#   * no system message (`ollama run shelp:g270 "what is my ip"`): the template
+#     adds SYSTEM_PROMPT and wraps the request as user_message(os, shell, request)
+#     for the Modelfile's OS and shell;
+#   * a system message is sent (eval/eval_ollama.py, which already sends the
+#     system prompt and the full "os/shell/request" lines): passed through as-is.
+CHAT_FORMATS = {
     "chatml": {
-        "template": """{{- if .Messages }}
-{{- if .System }}<|im_start|>system
-{{ .System }}<|im_end|>
-{{ end }}
-{{- range $i, $_ := .Messages }}
-{{- $last := eq (len (slice $.Messages $i)) 1 -}}
-{{- if eq .Role "user" }}<|im_start|>user
-{{ .Content }}<|im_end|>
-{{ else if eq .Role "assistant" }}<|im_start|>assistant
-{{ .Content }}{{ if not $last }}<|im_end|>
-{{ end }}
-{{- end }}
-{{- if and (ne .Role "assistant") $last }}<|im_start|>assistant
-{{ end }}
-{{- end }}
-{{- else }}
-{{- if .System }}<|im_start|>system
-{{ .System }}<|im_end|>
-{{ end }}{{ if .Prompt }}<|im_start|>user
-{{ .Prompt }}<|im_end|>
-{{ end }}<|im_start|>assistant
-{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}""",
+        "turn": "<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n",
+        "end": "<|im_end|>",
         "stops": ["<|im_start|>", "<|im_end|>"],
     },
-    "gemma": {
-        "template": """{{- $systemPromptAdded := false }}
-{{- range $i, $_ := .Messages }}
-{{- $last := eq (len (slice $.Messages $i)) 1 }}
-{{- if eq .Role "user" }}<start_of_turn>user
-{{- if (and (not $systemPromptAdded) $.System) }}
-{{- $systemPromptAdded = true }}
-{{ $.System }}
-{{ end }}
-{{ .Content }}<end_of_turn>
-{{ if $last }}<start_of_turn>model
-{{ end }}
-{{- else if eq .Role "assistant" }}<start_of_turn>model
-{{ .Content }}{{ if not $last }}<end_of_turn>
-{{ end }}
-{{- end }}
-{{- end }}""",
+    "gemma": {  # no system role: system prompt on top of the user turn, blank line between
+        "turn": "<start_of_turn>user\n{system}\n\n{user}<end_of_turn>\n<start_of_turn>model\n",
+        "end": "<end_of_turn>",
         "stops": ["<end_of_turn>"],
     },
 }
+
+# Modelfiles written per variant: file name -> (os, shell, tag suffix).
+MODELFILES = {
+    "Modelfile": ("debian", "bash", ""),
+    "Modelfile.mac": ("macos", "zsh", "-mac"),
+}
+
+
+def ollama_template(chat_format, os_name, shell):
+    fmt = CHAT_FORMATS[chat_format]
+    passthrough = fmt["turn"].format(system="{{ .System }}", user="{{ .Prompt }}")
+    wrapped = fmt["turn"].format(system=SYSTEM_PROMPT,
+                                 user=user_message(os_name, shell, "{{ .Prompt }}"))
+    return ("{{- if .System }}" + passthrough + "{{ else }}" + wrapped + "{{ end }}"
+            "{{ .Response }}{{ if .Response }}" + fmt["end"] + "{{ end }}")
 
 
 def sha256(path):
@@ -121,15 +115,19 @@ def convert(example, variant):
     return {"prompt": prompt, "completion": [answer]}
 
 
-def modelfile(variant):
-    fmt = OLLAMA[variant.chat_format]
+def modelfile(variant, name):
+    os_name, shell, suffix = MODELFILES[name]
+    tag = variant.ollama_tag + suffix
+    fmt = CHAT_FORMATS[variant.chat_format]
     lines = [
-        f"# Ollama Modelfile for {variant.name}. Written by make_variants.py; do not edit by hand.",
-        f"# Create the model after training and GGUF conversion:",
-        f"#   ollama create {variant.ollama_tag} -f models/{variant.slug}/Modelfile",
+        f"# Ollama Modelfile for {variant.name} ({os_name}/{shell}). Written by make_variants.py; do not edit by hand.",
+        "# From this folder:",
+        f"#   ollama create {tag} -f {name}",
+        f'#   ollama run {tag} "what is my ip address"',
+        "# The template adds the training system prompt and the os/shell/request",
+        "# lines itself; requests that already carry a system message pass through.",
         f"FROM ./{variant.gguf.name}",
-        f'TEMPLATE """{fmt["template"]}"""',
-        f'SYSTEM """{SYSTEM_PROMPT}"""',
+        f'TEMPLATE """{ollama_template(variant.chat_format, os_name, shell)}"""',
         *[f'PARAMETER stop "{s}"' for s in fmt["stops"]],
         "PARAMETER temperature 0",
         "PARAMETER num_predict 128",
@@ -158,7 +156,7 @@ def build(variant, check_tokens):
     out = variant.data_dir
     manifest = {"name": variant.name, "ollama_tag": variant.ollama_tag, "slug": variant.slug,
                 "base_model": variant.base_model, "chat_format": variant.chat_format,
-                "gguf": str(variant.gguf.relative_to(HERE)), "splits": {}}
+                "gguf": str(variant.gguf.relative_to(ROOT)), "splits": {}}
     all_examples, identity = [], 0
     for split in SPLITS:
         src = FINAL / f"{split}.jsonl"
@@ -183,7 +181,8 @@ def build(variant, check_tokens):
         manifest["tokenizer_check"] = tokenizer_check(variant, all_examples)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     variant.model_dir.mkdir(parents=True, exist_ok=True)
-    (variant.model_dir / "Modelfile").write_text(modelfile(variant))
+    for name in MODELFILES:
+        (variant.model_dir / name).write_text(modelfile(variant, name))
     return manifest
 
 
@@ -202,7 +201,7 @@ def main():
         sizes = ", ".join(f"{s} {m['splits'][s]['rows']}" for s in SPLITS)
         print(f"{v.name:<12} {v.chat_format:<7} {sizes}; {m['answers_with_name']} answers name the model"
               + (f"; tokenizer {m['tokenizer_check']}" if "tokenizer_check" in m else ""))
-        print(f"{'':<12} -> {v.data_dir.relative_to(HERE)}/  and  {(v.model_dir / 'Modelfile').relative_to(HERE)}")
+        print(f"{'':<12} -> dataset/{v.data_dir.relative_to(HERE)}/  and  {(v.model_dir / 'Modelfile').relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

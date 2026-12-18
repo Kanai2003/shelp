@@ -2,7 +2,10 @@
 
 Two small files decide **exactly what text the model reads and writes**:
 
-- `prompt_format.py`: the layout itself (plus a parser)
+- `prompt_format.py`: the layout itself (plus a parser). It lives in `training/` at the
+  repository root (`training/prompt_format.py`), because training, the dataset scripts and
+  the eval all share it. Each script that needs it adds `training/` to `sys.path`
+  (one line next to its imports), so `from prompt_format import ...` works from anywhere.
 - `export.py`: applies that layout to every row and writes trainer-ready files
 
 ## From a row to what the model sees
@@ -83,7 +86,7 @@ This is the most important idea on this page:
 sequenceDiagram
     participant PF as prompt_format.py
     participant EX as export.py (now)
-    participant CLI as shelp CLI (later)
+    participant CLI as shelp app (app/src/prompt.rs)
     participant M as model
 
     Note over EX,PF: Training time
@@ -92,18 +95,17 @@ sequenceDiagram
     EX->>EX: write data/export/*.jsonl
 
     Note over CLI,M: Every time you run shelp "..."
-    CLI->>PF: user_message(os, shell, request)
-    PF-->>CLI: exact same layout
+    CLI->>CLI: user_message(os, shell, request)<br/>(Rust copy of the same layout)
     CLI->>M: system + user, apply same chat template
     M-->>CLI: "command: ...\nsafety: ...\nexplanation: ..."
-    CLI->>PF: parse_assistant(output)
-    PF-->>CLI: {command, safety, explanation}
+    CLI->>CLI: parse_answer(output)
 ```
 
-If the CLI built its prompt even slightly differently (say `OS:` instead of
+If the app built its prompt even slightly differently (say `OS:` instead of
 `os:`, or a different system prompt), the model would see something it was never
-trained on, and a tiny model gets noticeably worse. Importing one shared file
-makes that mistake impossible.
+trained on, and a tiny model gets noticeably worse. The Python side imports one
+shared file; the Rust app (`app/src/prompt.rs`) is a byte-exact copy with its own
+tests. **If you change `training/prompt_format.py`, change `prompt.rs` too** and retrain.
 
 `validate.py` also uses `parse_assistant` to prove every training answer can be
 parsed back exactly (the "round-trip" check).

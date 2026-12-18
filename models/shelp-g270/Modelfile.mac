@@ -1,0 +1,23 @@
+# Ollama Modelfile for shelp:g270 (macos/zsh). Written by make_variants.py; do not edit by hand.
+# From this folder:
+#   ollama create shelp:g270-mac -f Modelfile.mac
+#   ollama run shelp:g270-mac "what is my ip address"
+# The template adds the training system prompt and the os/shell/request
+# lines itself; requests that already carry a system message pass through.
+FROM ./shelp-g270.gguf
+TEMPLATE """{{- if .System }}<start_of_turn>user
+{{ .System }}
+
+{{ .Prompt }}<end_of_turn>
+<start_of_turn>model
+{{ else }}<start_of_turn>user
+You are shelp. Turn the request into one shell command for the given OS and shell. Answer with three lines: command, safety (safe, confirm or blocked), explanation. If it is not a shell task, leave command empty and set safety to blocked.
+
+os: macos
+shell: zsh
+request: {{ .Prompt }}<end_of_turn>
+<start_of_turn>model
+{{ end }}{{ .Response }}{{ if .Response }}<end_of_turn>{{ end }}"""
+PARAMETER stop "<end_of_turn>"
+PARAMETER temperature 0
+PARAMETER num_predict 128

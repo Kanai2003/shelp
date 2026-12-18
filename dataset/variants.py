@@ -8,9 +8,9 @@ by hand:
     slug       shelp-s135                      the same name for file systems
                                                (":" is not allowed in Windows
                                                paths and confuses some tools)
-    data       data/variants/shelp-s135/       per-model training data
-    model dir  models/shelp-s135/              trainer output + Modelfile
-    GGUF       models/shelp-s135/shelp-s135.gguf
+    data       dataset/data/variants/shelp-s135/   per-model training data
+    model dir  models/shelp-s135/                  Modelfiles + model card (repo root)
+    GGUF       models/shelp-s135/shelp-s135.gguf   also the release asset name
 
 Add a model by adding a Variant here and, if it needs one, a chat format in
 make_variants.py.
@@ -19,7 +19,8 @@ make_variants.py.
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parent   # dataset/
+ROOT = HERE.parent                        # repository root
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ class Variant:
 
     @property
     def model_dir(self):
-        return HERE / "models" / self.slug
+        return ROOT / "models" / self.slug
 
     @property
     def gguf(self):

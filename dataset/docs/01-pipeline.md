@@ -24,9 +24,9 @@ flowchart LR
         EX["export/train.jsonl<br/>export/eval.jsonl"]
     end
 
-    PF["prompt_format.py<br/>model text layout"]
+    PF["training/prompt_format.py<br/>model text layout"]
     T["Trainer<br/>e.g. HF TRL"]
-    CLI["shelp CLI<br/>later"]
+    CLI["shelp app<br/>app/src/prompt.rs"]
 
     S --> B
     C --> B
@@ -53,9 +53,10 @@ Read it left to right:
    other than `OK`, fix the seeds and rebuild.
 4. **`export.py`** wraps each row in the exact prompt layout from
    `prompt_format.py` and writes `data/export/`, which a trainer can load.
-5. **`prompt_format.py`** is used twice: once when making training data, and
-   later by the shelp CLI when it asks the model a question. Both must agree,
-   character for character.
+5. **`prompt_format.py`** (in `training/` at the repository root; every script
+   here adds that folder to its import path) is used twice: once when making
+   training data, and by the shelp app (`app/src/prompt.rs`, a byte-exact copy)
+   when it asks the model a question. Both must agree, character for character.
 
 ## The same thing as a sequence
 
@@ -110,7 +111,8 @@ not SmolLM2-specific text. Moving to Gemma 3 later means re-running `export.py`
 
 ## What comes after this folder
 
-Not built yet, but this is where the files go next:
+This is where the files go next (training is in `training/`, scoring in `eval/`, the
+finished models in `models/`; see `MAINTENANCE.md` at the repository root):
 
 ```mermaid
 flowchart LR
@@ -118,7 +120,7 @@ flowchart LR
     FT --> M["fine-tuned model weights"]
     EV2["data/export/eval.jsonl"] --> SC["Score: run model on eval rows,<br/>compare to expected answers"]
     M --> SC
-    M --> CLI["shelp CLI<br/>uses prompt_format.py"]
+    M --> CLI["shelp app<br/>same layout as prompt_format.py"]
 ```
 
 Next: [02 · Seeds →](02-seeds.md)

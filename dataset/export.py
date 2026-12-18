@@ -15,8 +15,11 @@ otherwise inserts a generic default one.
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
+# prompt_format.py (the training prompt layout, shared with the app) lives in training/.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "training"))
 from prompt_format import SYSTEM_PROMPT, assistant_message, user_message
 
 DATA = Path(__file__).parent / "data"

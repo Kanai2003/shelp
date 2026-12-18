@@ -1,11 +1,13 @@
 # --- Generated dataset ------------------------------------------------------
 # Rebuilt byte-for-byte from seeds:  cd dataset && python3 build.py && python3 prepare.py
 # The exact version is pinned by dataset/DATASET_MANIFEST.json (committed).
-dataset/data/
+/dataset/data/
+# Compatibility symlink dataset/models -> ../models (the model folder moved to the root)
+/dataset/models
 
-# Eval runs: commit summary.md/summary.json, keep per-row model outputs local
-# (regenerate with: cd dataset && python3 eval_ollama.py --run-name <name>)
-dataset/eval_results/**/rows-*.jsonl
+# Eval runs: commit summary.md/summary.json and reports, keep per-row model outputs local
+# (regenerate with: python3 eval/eval_ollama.py --run-name <name>)
+/eval/results/**/rows-*.jsonl
 
 # --- Python -----------------------------------------------------------------
 __pycache__/
@@ -22,6 +24,8 @@ env/
 .cache/
 
 # --- Model weights and training outputs ----------------------------------------
+# Big files live in GitHub releases (models-v1: shelp-g270.gguf, shelp-s135.gguf,
+# SHA256SUMS), never in git. Fetch them with models/download.sh.
 *.safetensors
 *.bin
 *.pt
@@ -32,8 +36,16 @@ env/
 *.mlpackage/
 checkpoints/
 outputs/
-models/
 runs/
+# models/: only the Modelfiles, model cards and the download script are tracked;
+# GGUFs, HF zips and anything else dropped in there stay local.
+/models/**
+!/models/**/
+!/models/README.md
+!/models/download.sh
+!/models/*/README.md
+!/models/*/Modelfile
+!/models/*/Modelfile.mac
 wandb/
 mlruns/
 lightning_logs/
@@ -53,3 +65,20 @@ node_modules/
 
 # --- Claude Code runtime files -------------------------------------------------
 .claude/*.lock
+
+# --- Training kit: generated upload zip and laptop-side converter cache --------
+/training/upload/
+/training/.cache/
+
+# --- Build outputs ------------------------------------------------------------
+/app/target/
+/dist/
+
+# --- Build outputs and credentials (packages go to GitHub Releases) -------------
+/dist/
+*.deb
+*.pkg
+*.tar.gz
+kaggle.json
+.kaggle/
+app/.dev-env.sh
