@@ -127,4 +127,4 @@ explanation: Connects with debug output to see why SSH fails.<|im_end|>
 `export.py` (page [05](05-prompt-format-and-export.md)) still exists for other
 formats. `prepare.py` is the one to use for training.
 
-← Back to [00 · Start here](00-start-here.md)
+Next: [09 · Eval with Ollama →](09-eval.md)

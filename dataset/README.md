@@ -21,6 +21,7 @@ python3 validate.py   # must print OK
 python3 prepare.py    # -> data/final/{train,valid,test}.jsonl: checked, balanced, ready to train
 python3 check_ready.py  # go/no-go before training (needs: pip install datasets transformers)
 python3 export.py     # optional: other formats in data/export/
+python3 eval_ollama.py  # score Ollama models on the test split (see docs/09-eval.md)
 ```
 
 No dependencies beyond Python 3.10+ and bash.

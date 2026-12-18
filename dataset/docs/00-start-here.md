@@ -14,6 +14,7 @@ Read the pages in order. Each one builds on the one before.
 | 06 | [Data files](06-data-files.md) | What is inside `data/`? |
 | 07 | [How-to recipes](07-how-to.md) | How do I add tasks, fix errors, add refusals? |
 | 08 | [Prepare](08-prepare.md) | How are the final training files made? (`prepare.py`) |
+| 09 | [Eval with Ollama](09-eval.md) | How do I score a model on the eval set? (`eval_ollama.py`) |
 
 > **Viewing the diagrams.** Most diagrams are written in *Mermaid*, a text
 > format that turns into a picture. GitHub shows them automatically. In VS Code,

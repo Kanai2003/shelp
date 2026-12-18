@@ -3,6 +3,10 @@
 # The exact version is pinned by dataset/DATASET_MANIFEST.json (committed).
 dataset/data/
 
+# Eval runs: commit summary.md/summary.json, keep per-row model outputs local
+# (regenerate with: cd dataset && python3 eval_ollama.py --run-name <name>)
+dataset/eval_results/**/rows-*.jsonl
+
 # --- Python -----------------------------------------------------------------
 __pycache__/
 *.py[cod]
@@ -46,3 +50,6 @@ lightning_logs/
 *.swp
 *.log
 node_modules/
+
+# --- Claude Code runtime files -------------------------------------------------
+.claude/*.lock
