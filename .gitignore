@@ -82,3 +82,19 @@ node_modules/
 kaggle.json
 .kaggle/
 app/.dev-env.sh
+
+# --- Generated datasets: never in git ------------------------------------------
+# Rebuild them with the scripts, or fetch them from Kaggle (docs/DATA_AND_MODELS.md).
+/dataset/data/
+/dataset/v2/data/
+/dataset/v2/.cache/
+/dataset/v2/catalog/
+/dataset/v2/splits.json
+/dataset/v2/verify/*.json
+/training/upload/
+*.zip
+*.parquet
+*.arrow
+*.npz
+*.npy
+*.pkl
