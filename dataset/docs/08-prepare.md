@@ -75,6 +75,9 @@ flowchart LR
   decisions made while watching valid can't sneak into the final score.
 - Paraphrase rows are split **by task**, so a task's held-out wording is never
   in both.
+- Categories in `SPLIT_SEPARATELY` (now `identity`) are shuffled into valid and
+  test on their own. Adding them left every earlier valid/test row where it was,
+  so scores stay comparable with the baseline runs.
 
 ### Balancing
 

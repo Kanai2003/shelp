@@ -120,9 +120,28 @@ def add_noise(row, rng):
     return {**row, "request": text}
 
 
+# Categories that hold out more than one phrasing per task, so the eval split
+# has enough of them to measure. Everything else holds out exactly one.
+HOLDOUT_PER_TASK = {"identity": 3}
+
+
 def holdout_index(task_id, n):
     """Pick one phrasing (never the first, canonical one) for the eval split."""
     return 1 + random.Random(f"holdout:{task_id}").randrange(n - 1)
+
+
+def holdout_indices(task, n):
+    """Phrasings of `task` that go to eval. Tasks with fewer than 4 phrasings
+    hold out none; otherwise holdout_index() plus, for HOLDOUT_PER_TASK
+    categories, extra picks while at least 3 phrasings stay in train."""
+    if n < 4:
+        return set()
+    picks = {holdout_index(task.id, n)}
+    want = min(HOLDOUT_PER_TASK.get(task.category, 1), n - 3)
+    rng = random.Random(f"holdout-extra:{task.id}")
+    while len(picks) < want:
+        picks.add(1 + rng.randrange(n - 1))
+    return picks
 
 
 def build(fills, noise_rate, seed):
@@ -130,13 +149,13 @@ def build(fills, noise_rate, seed):
     for task in ALL_TASKS:
         for os_name in task.oses:
             requests = task.requests[os_name]
-            hold = holdout_index(task.id, len(requests)) if len(requests) >= 4 else None
+            hold = holdout_indices(task, len(requests))
             for idx, req in enumerate(requests):
                 rng = random.Random(f"{seed}:{task.id}:{os_name}:{req}")
                 if task.id in UNSEEN_TASKS:
                     for r in make_rows(task, os_name, req, 1, rng):
                         evals.append({**r, "eval_type": "unseen_task"})
-                elif idx == hold:
+                elif idx in hold:
                     for r in make_rows(task, os_name, req, 1, rng):
                         evals.append({**r, "eval_type": "paraphrase"})
                 else:

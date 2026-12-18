@@ -44,6 +44,8 @@ flowchart TD
 | Round-trip | a command containing `\nsafety:` or similar | if the CLI can't parse the answer back, the row is useless |
 | Unique ids | build bug | ids are used to trace eval results back to rows |
 | Leak | eval phrasing also in train | scores would look better than reality |
+| Identity answers | an identity row with a command, without "shelp" or `{variant}`, naming a base model (SmolLM, Gemma, Llama…), or claiming to browse, remember or run commands | the model must name itself, stay true for every base model and never overclaim |
+| `{variant}` placement | the placeholder in a request, a command, or a non-identity answer; an answer over 140 chars once the longest model name is filled in | only identity answers get the model name |
 | Unseen-task check | a task id both in `UNSEEN_TASKS` and train | that eval number would be meaningless |
 | `bash -n` | unbalanced quotes, `do` without `done`, bad `$(` | broken commands are the worst thing to teach |
 

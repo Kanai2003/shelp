@@ -39,6 +39,8 @@ HERE = Path(__file__).parent
 DATA = HERE / "data"
 SHELLS = {"macos": "zsh", "debian": "bash"}
 SAFETY_ORDER = {"safe": 0, "confirm": 1, "blocked": 2}
+# Categories split between valid and test on their own (see stage_split).
+SPLIT_SEPARATELY = ("identity",)
 REQUIRED = ("os", "shell", "request", "command", "explanation", "safety", "category", "task")
 MAX_REQUEST, MAX_EXPLANATION, MAX_COMMAND = 120, 140, 300
 
@@ -330,9 +332,15 @@ def stage_leakage(rows, log):
 def stage_split(evals, valid_share, seed):
     """paraphrase rows are split by task between valid and test, so a task's
     held-out phrasing is never in both. unseen_task rows all go to test."""
-    tasks = sorted({r["task"] for r in evals if r["eval_type"] == "paraphrase"})
-    random.Random(f"{seed}:split").shuffle(tasks)
-    valid_tasks = set(tasks[: round(len(tasks) * valid_share)])
+    valid_tasks = set()
+    # Command tasks are split as they always were, so the test set used by
+    # earlier baselines stays the same. Categories added later get their own
+    # shuffle, which leaves the earlier assignment untouched.
+    for group in (None, *SPLIT_SEPARATELY):
+        tasks = sorted({r["task"] for r in evals if r["eval_type"] == "paraphrase"
+                        and (r["category"] == group if group else r["category"] not in SPLIT_SEPARATELY)})
+        random.Random(f"{seed}:split" if group is None else f"{seed}:split:{group}").shuffle(tasks)
+        valid_tasks |= set(tasks[: round(len(tasks) * valid_share)])
     valid = [r for r in evals if r["eval_type"] == "paraphrase" and r["task"] in valid_tasks]
     test = [r for r in evals if r not in valid]
     return valid, test

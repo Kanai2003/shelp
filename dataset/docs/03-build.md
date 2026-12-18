@@ -85,6 +85,11 @@ eval:  debian  "port 6379 already in use"  → fuser -k 6379/tcp
 train: the other 6 phrasings × 2 OSes × up to 8 ports
 ```
 
+Identity tasks hold out **3** phrasings each instead of one
+(`HOLDOUT_PER_TASK = {"identity": 3}`, via `holdout_indices()`), because there
+are few of them and the eval needs enough rows to score. At least 3 phrasings
+always stay in training.
+
 **Unseen tasks.** The set `UNSEEN_TASKS` at the top of `build.py` lists 12 task
 ids, chosen because a *similar* task stays in training (`files.md5` ↔
 `files.sha256`, `text.upper` ↔ `text.lower`, `git.diff_staged` ↔ `git.diff`).

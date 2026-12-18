@@ -19,6 +19,7 @@ cd dataset
 python3 build.py      # seeds -> data/train.jsonl, data/eval.jsonl, data/stats.json
 python3 validate.py   # must print OK
 python3 prepare.py    # -> data/final/{train,valid,test}.jsonl: checked, balanced, ready to train
+python3 make_variants.py  # -> data/variants/shelp-s135/, shelp-g270/: one copy per model (see docs/10-variants.md)
 python3 check_ready.py  # go/no-go before training (needs: pip install datasets transformers)
 python3 export.py     # optional: other formats in data/export/
 python3 eval_ollama.py  # score Ollama models on the test split (see docs/09-eval.md)
@@ -97,6 +98,25 @@ the format the model was trained on.
 first letter, or a trailing `?`, because real users type that way. File names
 and ports are never altered.
 
+## Identity rows and model names
+
+`seeds/identity.py` teaches the model to answer questions about itself ("who
+are you", "who made you", "what can you do", "are you ChatGPT", "can you
+browse the web"…): about 200 phrasings in 14 tasks, around 500 training rows
+and 82 eval rows. They follow the normal answer format: empty command, safety
+`blocked`, the answer on the explanation line. Answers say it is shelp, made
+by Kanai, built on an open model and tuned only for shell commands. They never
+claim browsing, memory or running commands, and never name the base model.
+`validate.py` enforces all of that.
+
+Each trained model has its own name: **`shelp:s135`** (SmolLM2-135M) and
+**`shelp:g270`** (Gemma 3 270M). The shared dataset says `{variant}` where the
+name goes; `make_variants.py` writes a copy per model with the name filled in
+and the chat layout that model expects. The name is also the Ollama tag, and
+its file-system form (`shelp-s135`) names the data folder, model folder and
+GGUF file. All of it comes from `variants.py`. Details:
+[docs/10-variants.md](docs/10-variants.md).
+
 ## Train / eval split
 
 The model is scored on examples it **never trained on**. If eval rows leak into
@@ -110,12 +130,16 @@ training, scores look great and mean nothing. Two kinds of eval rows
   `UNSEEN_TASKS`), e.g. `wc -w` when training has `wc -l`. Tests real
   generalisation. Expect low scores at 135M; it's a gauge, not a target.
 
+Identity tasks hold out 3 phrasings each instead of 1 (`HOLDOUT_PER_TASK` in
+`build.py`), so the eval has enough of them to measure. They are split between
+valid and test on their own, which keeps the earlier test rows unchanged.
+
 `build.py` drops any eval request that matches a training request (ignoring
 case). `validate.py` checks again.
 
 ## Size and the "as large as possible" question
 
-Current build: **611 tasks → 14,047 train rows, 403 eval rows** (~115 tokens each,
+Current build: **625 tasks → 14,558 train rows, 487 eval rows** (before prepare.py) (~115 tokens each,
 about 1.6M tokens per epoch). `data/stats.json` has the breakdown.
 
 `--fills N` controls slot combinations per phrasing:
@@ -123,7 +147,7 @@ about 1.6M tokens per epoch). `data/stats.json` has the breakdown.
 | `--fills` | train rows |
 |---|---|
 | 4 | 9,389 |
-| 8 (default) | 14,047 |
+| 8 (default) | 14,047 (before identity rows were added) |
 | 16 | 17,748 |
 | 32 | 21,114 |
 
@@ -144,7 +168,8 @@ aren't installed on the current machine. It helps spot typos in command names.
 
 ## Known gaps / next steps
 
-1. **No refusal rows yet.** The pipeline supports them (`R(...)` in
+1. **No off-topic or harmful-request refusal rows yet.** Identity rows (questions
+   about shelp itself) are in; general refusals are not. The pipeline supports them (`R(...)` in
    `seeds/common.py` makes blocked rows with empty commands), but the
    off-topic and dangerous-request seed files were not written in this pass.
    Add a `seeds/refusals.py` with `R(...)` tasks and list it in
@@ -189,6 +214,8 @@ dataset/
   build.py          seeds -> data/train.jsonl, data/eval.jsonl, data/stats.json
   validate.py       sanity checks (run after every build)
   prepare.py        -> data/final/{train,valid,test}.jsonl, checked + balanced (train on these)
+  make_variants.py  -> data/variants/<model>/: name filled in, per-model chat layout, + Modelfile
+  variants.py       the model names (shelp:s135, shelp:g270) and every path derived from them
   check_ready.py    final go/no-go check before training
   DATASET_MANIFEST.json  hashes of data/final/*, committed to pin the exact data
   export.py         -> data/export/ in chat or prompt/completion format
@@ -196,4 +223,5 @@ dataset/
   seeds/            the hand-written tasks, one file per area
     common.py       Task type, T()/R() helpers, slot value pools
   data/             generated; rebuild any time, don't hand-edit
+  models/           trainer output, GGUF files, Modelfiles (generated, not in git)
 ```

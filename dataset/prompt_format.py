@@ -15,6 +15,16 @@ SYSTEM_PROMPT = (
 )
 
 
+# Placeholder for the trained model's own name in identity answers
+# ("I'm {variant}, made by Kanai..."). The shared dataset keeps it;
+# make_variants.py replaces it with e.g. "shelp:s135" for each model.
+VARIANT = "{variant}"
+
+
+def fill_variant(text: str, name: str) -> str:
+    return text.replace(VARIANT, name)
+
+
 def user_message(os_name: str, shell: str, request: str) -> str:
     return f"os: {os_name}\nshell: {shell}\nrequest: {request}"
 

@@ -14,6 +14,9 @@ It loads the files the way a trainer does and checks:
   5. token lengths fit comfortably
   6. no valid/test request appears in train
   7. data/final is up to date: rebuilding from seeds gives identical files
+  8. DATASET_MANIFEST.json matches data/final
+  9. each per-model copy (data/variants/<slug>/, from make_variants.py) exists
+     and was made from the current data/final
 Prints READY or NOT READY with the reasons.
 """
 
@@ -27,6 +30,7 @@ from collections import Counter
 from pathlib import Path
 
 from prompt_format import SYSTEM_PROMPT, parse_assistant
+from variants import VARIANTS
 
 HERE = Path(__file__).parent
 FINAL = HERE / "data" / "final"
@@ -156,12 +160,29 @@ def main():
             else:
                 notes.append("DATASET_MANIFEST.json matches data/final")
 
+    # 9. per-model copies -------------------------------------------------------
+    if final.resolve() == FINAL.resolve():
+        for v in VARIANTS.values():
+            mpath = v.data_dir / "manifest.json"
+            if not mpath.is_file():
+                problems.append(f"{v.name}: {v.data_dir.relative_to(HERE)} missing: run make_variants.py")
+                continue
+            splits = json.loads(mpath.read_text())["splits"]
+            stale = [s for s in SPLITS if splits.get(s, {}).get("source_sha256") != sha256(final / f"{s}.jsonl")
+                     or splits[s].get("sha256") != sha256(v.data_dir / f"{s}.jsonl")]
+            if stale:
+                problems.append(f"{v.name}: per-model copy is out of date ({', '.join(stale)}): run make_variants.py")
+            else:
+                notes.append(f"{v.name}: per-model copy matches data/final")
+
     print("\n".join("  - " + n for n in notes))
     if problems:
         print("\nNOT READY:")
         print("\n".join("  x " + p for p in problems))
         sys.exit(1)
-    print("\nREADY: data/final/{train,valid,test}.jsonl can go straight to the trainer.")
+    print("\nREADY: train each model on its own copy: "
+          + ", ".join(f"{v.name} -> data/variants/{v.slug}/" for v in VARIANTS.values())
+          if final.resolve() == FINAL.resolve() else "\nREADY")
 
 
 if __name__ == "__main__":

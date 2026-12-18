@@ -11,6 +11,9 @@ Checks:
   - every command parses as shell syntax (bash -n; zsh is close enough for these)
   - no request appears in both train and eval (that would inflate eval scores)
   - the answer text round-trips through prompt_format.parse_assistant
+  - identity rows (questions about shelp) are blocked with no command, name
+    shelp or {variant} (the model's own name, filled per model later), never name a base model, and never claim to browse, remember or
+    run commands
 
 Optional:
   --check-binaries   list programs used in debian commands that are not
@@ -26,13 +29,18 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from prompt_format import assistant_message, parse_assistant
+from prompt_format import VARIANT, assistant_message, fill_variant, parse_assistant
+from variants import LONGEST_NAME
 
 DATA = Path(__file__).parent / "data"
 FIELDS = {"id", "os", "shell", "request", "command", "explanation", "safety", "category", "task"}
 SHELLS = {"macos": "zsh", "debian": "bash"}
 SAFETY = {"safe", "confirm", "blocked"}
 SLOT_RE = re.compile(r"\{\{\w+\}\}")
+# Identity answers must stay true for any base model and must not overclaim.
+BASE_MODEL_RE = re.compile(r"smollm|gemma|llama|qwen|mistral|\bphi\b|hugging ?face", re.I)
+OVERCLAIM_RE = re.compile(r"\bI(?: can|'ll| will) (?:go )?(browse|search|look (it|things) up|remember|run|execute|install)"
+                          r"|\bI (do )?remember\b|\bI('m| am) online\b", re.I)
 
 
 def load(name):
@@ -93,8 +101,21 @@ def main():
                     err(r, f"{field} has leading/trailing spaces")
             if not r["request"] or len(r["request"]) > 120:
                 err(r, "request empty or longer than 120 chars")
-            if not r["explanation"] or len(r["explanation"]) > 140:
-                err(r, f"explanation empty or longer than 140 chars ({len(r['explanation'])})")
+            # Length as the longest model name will make it, not as stored.
+            explanation_len = len(fill_variant(r["explanation"], LONGEST_NAME))
+            if not r["explanation"] or explanation_len > 140:
+                err(r, f"explanation empty or longer than 140 chars ({explanation_len})")
+            if (VARIANT in r["request"] + r["command"]) or (VARIANT in r["explanation"] and r["category"] != "identity"):
+                err(r, f"{VARIANT} may only appear in identity answers")
+            if r["category"] == "identity":
+                if r["safety"] != "blocked" or r["command"]:
+                    err(r, "identity rows answer in the explanation: empty command, safety blocked")
+                if "shelp" not in r["explanation"] and VARIANT not in r["explanation"]:
+                    err(r, "identity answer must name shelp")
+                if BASE_MODEL_RE.search(r["explanation"]):
+                    err(r, "identity answer names a base model (keep it model-agnostic: 'an open model')")
+                if OVERCLAIM_RE.search(r["explanation"]):
+                    err(r, "identity answer claims browsing, memory or running commands")
             parsed = parse_assistant(assistant_message(r["command"], r["safety"], r["explanation"]))
             if parsed != {"command": r["command"], "safety": r["safety"], "explanation": r["explanation"]}:
                 err(r, "does not round-trip through prompt_format")

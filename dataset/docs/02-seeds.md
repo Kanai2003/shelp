@@ -134,14 +134,16 @@ Each file defines a list called `TASKS`. Nothing else is needed.
 | `dev.py` | dev | venv, docker, compose, timestamps, uuid, passwords, databases, tmux |
 | `media_disk.py` | media, disk | ffmpeg, image resize/convert, PDFs, disks, USB, Time Machine |
 | `devservers.py` | devservers | **developer:** which port a Next.js/Vite/Node/Django/Flask/FastAPI… server uses, kill it, start it, open localhost |
+| `identity.py` | identity | questions about shelp itself: name, creator, purpose, limits, "are you ChatGPT/Gemma". No command, `blocked`; answers use the `{variant}` placeholder for the model's own name ([10](10-variants.md)) |
 | `devtools.py` | dev_node, dev_python, dev_docker, dev_build, dev_logs_env, dev_ssh, dev_git, dev_resources | **developer:** npm/pnpm/yarn/bun, pip/venv/uv/poetry, docker compose, tests and builds, logs, env vars, SSH, git extras, memory/CPU/disk used by dev tools |
 
 ## `seeds/__init__.py`: the collector
 
 ```python
-from . import archives, dev, devservers, devtools, files, git, media_disk, network, packages, processes, system, text
+from . import archives, dev, devservers, devtools, files, git, identity, media_disk, network, packages, processes, system, text
 MODULES = [files, text, system, processes, network, packages, git, archives, dev, media_disk,
-           devservers, devtools]
+           devservers, devtools,
+           identity]
 ALL_TASKS = [task for module in MODULES for task in module.TASKS]
 ```
 
