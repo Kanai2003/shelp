@@ -29,6 +29,8 @@ env:
 
 jobs:
   build-linux:
+    # Only in the public home (shelp-cli org); never on forks or the private staging repo.
+    if: github.repository_owner == 'shelp-cli'
     name: Build Linux ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -107,6 +109,8 @@ jobs:
           retention-days: 7
 
   build-macos:
+    # Only in the public home (shelp-cli org); never on forks or the private staging repo.
+    if: github.repository_owner == 'shelp-cli'
     name: Build macOS arm64
     runs-on: macos-14
     env:
@@ -171,6 +175,8 @@ jobs:
           retention-days: 7
 
   models:
+    # Only in the public home (shelp-cli org); never on forks or the private staging repo.
+    if: github.repository_owner == 'shelp-cli'
     name: Model packages
     runs-on: ubuntu-22.04
     steps:
@@ -495,7 +501,7 @@ jobs:
   tap-update:
     name: Update Homebrew tap
     needs: publish
-    if: needs.publish.outputs.prerelease != 'true'
+    if: github.repository_owner == 'shelp-cli' && needs.publish.outputs.prerelease != 'true'
     runs-on: macos-14
     steps:
       - name: Check for tap token
