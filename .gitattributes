@@ -1,0 +1,5 @@
+# Keep line endings identical on every OS, so dataset rebuilds hash the same.
+* text=auto eol=lf
+*.jsonl text eol=lf
+*.py text eol=lf
+*.md text eol=lf

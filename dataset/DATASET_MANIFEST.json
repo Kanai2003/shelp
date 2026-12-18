@@ -1,0 +1,26 @@
+{
+  "rebuild": "python3 build.py && python3 prepare.py",
+  "options": {
+    "seed": "shelp-v1",
+    "floor": 400,
+    "max_repeat": 3,
+    "valid_share": 0.5
+  },
+  "files": {
+    "data/final/train.jsonl": {
+      "rows": 15538,
+      "bytes": 8423668,
+      "sha256": "4d11e7cea70a5d704e9d7f5aa75ce20a212533ef2ee39ab0a8a076ad370df082"
+    },
+    "data/final/valid.jsonl": {
+      "rows": 163,
+      "bytes": 86037,
+      "sha256": "6322d3ce7df0f6de06396fbac59aa845ea7dab4e4f6db6a7dea9299159a8cb1e"
+    },
+    "data/final/test.jsonl": {
+      "rows": 238,
+      "bytes": 127254,
+      "sha256": "d88dd2f664671d37a93bb1c8a4fc59c5182504f40c8ca8303a1b7112e2a2e28b"
+    }
+  }
+}
