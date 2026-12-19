@@ -118,7 +118,9 @@ datasets and per-row eval outputs are ignored by `.gitignore` and must not be co
 files are published on Hugging Face (https://huggingface.co/Kanai2003/shelp); `models/download.sh`
 and `packaging/stage-models.sh` fetch them. Eval runs commit only their `summary.md` /
 `summary.json` under `eval/results/`. Release packages (`.deb`, `.pkg`, tarball) are built by
-CI and published on GitHub Releases; `dist/` is never committed.
+the Release workflow, which a maintainer starts by hand from the Actions tab (see README,
+"Maintainers: releasing"), and published on GitHub Releases; `dist/` is never committed. CI on
+pushes and pull requests only tests.
 
 ## Packaging
 

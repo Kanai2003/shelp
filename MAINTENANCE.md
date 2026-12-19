@@ -16,7 +16,7 @@ model behind it is a small fine-tuned LLM, in two variants:
 | **`shelp:g270`** (v1) | Gemma 3 270M (instruct) | `shelp:g270` | `shelp-g270` | `shelp-g270.gguf` |
 | **`shelp:s135`** (small) | SmolLM2-135M-Instruct | `shelp:s135` | `shelp-s135` | `shelp-s135.gguf` |
 
-**Big files live in GitHub releases, never in git.** The GGUFs (and their `SHA256SUMS`) are
+**Big files never go in git.** The GGUFs (and their `SHA256SUMS`) are
 published on Hugging Face at https://huggingface.co/Kanai2003/shelp (one folder per model); the app packages
 (`.deb`, macOS `.pkg` and tarball) are assets of the app release (`v0.2.0`). `models/download.sh` fetches and verifies
 the GGUFs.
@@ -405,7 +405,8 @@ sequenceDiagram
     Laptop->>Ollama: install_in_ollama.sh … --eval
     Ollama-->>Laptop: eval/results/after-train-*
     You->>Git: commit eval summaries + model cards, tag the release
-    You->>GitHub: new models-vN release: shelp-*.gguf + SHA256SUMS
+    You->>HF: stage-hf.sh + hf upload: shelp-*/shelp-*.gguf + SHA256SUMS
+    You->>GitHub: Actions > Release > Run workflow (version, name, options)
 ```
 
 Checklist:
@@ -418,8 +419,11 @@ Checklist:
 - [ ] scores compared with the previous release and the baseline
 - [ ] eval summaries committed; model cards (`models/<slug>/README.md`) updated with the new
       numbers and SHA-256; release tagged (section 10)
-- [ ] GGUFs + `SHA256SUMS` uploaded as a new `models-vN` GitHub release (`models/README.md`,
-      "Making a release"); `models/download.sh` and `packaging/stage-models.sh` point at it
+- [ ] GGUFs + `SHA256SUMS` uploaded to Hugging Face (https://huggingface.co/Kanai2003/shelp:
+      `packaging/stage-hf.sh`, then `hf upload`; README "Maintainers: releasing", step 1)
+- [ ] app release: `app/Cargo.toml` version bumped, CHANGELOG section added, merged to `main`,
+      then **Actions > Release > Run workflow** by hand (README "Maintainers: releasing",
+      step 2, explains each option). Nothing releases on a push to `main` or a tag push.
 
 ---
 

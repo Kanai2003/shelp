@@ -86,8 +86,9 @@ hf upload Kanai2003/shelp dist/hf . --repo-type model
 ```
 
 The asset names must stay `shelp-g270-v2.gguf` / `shelp-g270.gguf` / `shelp-s135.gguf`: the
-app, the `.deb` and Homebrew packaging and `download.sh` all use them. A retrained model goes
-in a new release (`models-v3`).
+app, the `.deb` and Homebrew packaging and `download.sh` all use them. A retrained model
+replaces its file on Hugging Face (the Hub keeps every earlier revision); give a new variant a new
+key and folder (for example `shelp-g270-v3`).
 
 v1 SHA-256:
 

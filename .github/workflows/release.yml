@@ -1,61 +1,143 @@
 name: Release
 
-# Builds, tests and publishes a shelp release.
-#   git tag v0.2.0 && git push origin v0.2.0      (or run this workflow by hand with a tag)
+# Builds, tests and publishes a shelp release. It runs only when started by hand:
+# GitHub > Actions > Release > Run workflow (or `gh workflow run release.yml -f version=0.2.0`).
+# Pushing to main or pushing a tag never releases. The workflow creates the tag v<version>
+# itself, on the commit it built, when it publishes.
 # The model files come from Hugging Face, https://huggingface.co/Kanai2003/shelp (public):
 # shelp-g270-v2/shelp-g270-v2.gguf (default), shelp-s135/shelp-s135.gguf and SHA256SUMS.
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Tag to build and publish (for example v0.1.0). It must already exist."
+      version:
+        description: "Version to release, without the v (for example 0.2.0). Must equal app/Cargo.toml. The tag is v<version>."
         required: true
         type: string
+      ref:
+        description: "Branch, tag or commit to build from"
+        required: true
+        default: main
+        type: string
+      release_name:
+        description: "Release title (empty: 'shelp <version> (preview)' for 0.x, else 'shelp <version>')"
+        required: false
+        default: ""
+        type: string
+      notes:
+        description: "Extra text at the top of the release notes (optional)"
+        required: false
+        default: ""
+        type: string
+      draft:
+        description: "Save as a draft (not visible to users; the tag is created when you publish it)"
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: "Mark as a pre-release (never 'latest', so install.sh does not pick it)"
+        required: false
+        default: false
+        type: boolean
+      make_latest:
+        description: "Mark as the latest release (install.sh and .../releases/latest use it)"
+        required: false
+        default: true
+        type: boolean
+      linux_arm64:
+        description: "Build Linux arm64 (auto: only when the repository is public; arm64 runners are free only for public repositories)"
+        required: false
+        default: auto
+        type: choice
+        options: [auto, "yes", "no"]
+      update_homebrew:
+        description: "Update the Homebrew tap (needs the Kanai2003/homebrew-tap repository and the HOMEBREW_TAP_TOKEN secret)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ inputs.version }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  TAG: v${{ inputs.version }}
   CARGO_TERM_COLOR: always
   # Portable binaries: never -C target-cpu=native (it would turn GGML_NATIVE on).
   RUSTFLAGS: ""
 
 jobs:
-  build-linux:
+  prepare:
     # Only in the home repository (Kanai2003/shelp); never on forks.
     if: github.repository_owner == 'Kanai2003'
+    name: Check inputs
+    runs-on: ubuntu-22.04
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+      version: ${{ steps.check.outputs.version }}
+      linux: ${{ steps.check.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Check version, ref and tag
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+          ARM64: ${{ inputs.linux_arm64 }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' <<<"$VERSION"; then
+            echo "::error::version '$VERSION' is not like 0.2.0 or 0.3.0-rc.1 (no leading v)"
+            exit 1
+          fi
+          crate="$(sed -n 's/^version *= *"\(.*\)"/\1/p' app/Cargo.toml | head -n1)"
+          if [ "$VERSION" != "$crate" ]; then
+            echo "::error::version $VERSION does not match app/Cargo.toml version $crate at this ref"
+            exit 1
+          fi
+          sha="$(git rev-parse HEAD)"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            tagged="$(git rev-parse "$TAG^{commit}")"
+            if [ "$tagged" != "$sha" ]; then
+              echo "::error::tag $TAG already exists on $tagged, not on $sha. Release from ref $TAG, or delete the tag first."
+              exit 1
+            fi
+            echo "::notice::tag $TAG already exists on this commit; it is reused"
+          fi
+          amd='{"arch":"amd64","runner":"ubuntu-22.04"}'
+          arm='{"arch":"arm64","runner":"ubuntu-22.04-arm"}'
+          case "$ARM64" in
+            yes) linux="[$amd,$arm]" ;;
+            no)  linux="[$amd]" ;;
+            *)   if [ "$PRIVATE" = true ]; then linux="[$amd]"; else linux="[$amd,$arm]"; fi ;;
+          esac
+          {
+            echo "sha=$sha"
+            echo "version=$VERSION"
+            echo "linux=$linux"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing $TAG from $sha; Linux: $linux"
+
+  build-linux:
+    needs: prepare
     name: Build Linux ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu-22.04: older glibc, so the binary runs on more distros. GitHub's arm64 Linux
-        # runners (ubuntu-22.04-arm) are free only for public repositories, so arm64 is built
-        # only once the repository is public; amd64 and macOS always are.
-        include: ${{ fromJSON(github.event.repository.private && '[{"arch":"amd64","runner":"ubuntu-22.04"}]' || '[{"arch":"amd64","runner":"ubuntu-22.04"},{"arch":"arm64","runner":"ubuntu-22.04-arm"}]') }}
+        # ubuntu-22.04: older glibc, so the binary runs on more distros. arm64 follows the
+        # linux_arm64 input (see the prepare job).
+        include: ${{ fromJSON(needs.prepare.outputs.linux) }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
-
-      - name: Version from tag
-        id: v
-        run: |
-          version="${TAG#v}"
-          crate="$(sed -n 's/^version *= *"\(.*\)"/\1/p' app/Cargo.toml | head -n1)"
-          if [ "$version" != "$crate" ]; then
-            echo "::error::tag $TAG does not match app/Cargo.toml version $crate"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -96,7 +178,7 @@ jobs:
       - name: Build shelp .deb
         run: |
           packaging/deb/build-deb.sh --binary app/target/release/shelp \
-            --arch "${{ matrix.arch }}" --version "${{ steps.v.outputs.version }}" --out dist
+            --arch "${{ matrix.arch }}" --version "${{ needs.prepare.outputs.version }}" --out dist
           ls -l dist
           echo "Depends: $(dpkg-deb -f "dist/shelp_${{ matrix.arch }}.deb" Depends)"
 
@@ -108,8 +190,7 @@ jobs:
           retention-days: 7
 
   build-macos:
-    # Only in the home repository (Kanai2003/shelp); never on forks.
-    if: github.repository_owner == 'Kanai2003'
+    needs: prepare
     name: Build macOS arm64
     runs-on: macos-15
     env:
@@ -117,7 +198,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -174,14 +255,13 @@ jobs:
           retention-days: 7
 
   models:
-    # Only in the home repository (Kanai2003/shelp); never on forks.
-    if: github.repository_owner == 'Kanai2003'
+    needs: prepare
     name: Model packages
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - name: Download model files (Hugging Face)
         env:
@@ -215,16 +295,16 @@ jobs:
 
   e2e-linux:
     name: End-to-end Linux ${{ matrix.arch }}
-    needs: [build-linux, models]
+    needs: [prepare, build-linux, models]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event.repository.private && '[{"arch":"amd64","runner":"ubuntu-22.04"}]' || '[{"arch":"amd64","runner":"ubuntu-22.04"},{"arch":"arm64","runner":"ubuntu-22.04-arm"}]') }}
+        include: ${{ fromJSON(needs.prepare.outputs.linux) }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/download-artifact@v5
         with:
@@ -258,10 +338,10 @@ jobs:
           set -e
           printf '%s\n' "$out"
           [ "$rc" -eq 0 ] || { echo "::error::exit code $rc"; exit 1; }
-          printf '%s' "$out" | grep -q 'hostname -I' || echo "::warning::expected 'hostname -I' (reference answer), got something else"
+          grep -q 'hostname -I' <<<"$out" || echo "::warning::expected 'hostname -I' (reference answer), got something else"
           json="$(shelp --json what is my ip address)"
           printf '%s\n' "$json"
-          printf '%s' "$json" | grep -q '"safety"' || { echo "::error::no safety field in --json output"; exit 1; }
+          grep -q '"safety"' <<<"$json" || { echo "::error::no safety field in --json output"; exit 1; }
 
       - name: Hook mode prints only the command on stdout
         run: |
@@ -283,7 +363,7 @@ jobs:
           set -e
           printf '%s\n' "$out"
           [ "$rc" -eq 0 ] || { echo "::error::exit code $rc"; exit 1; }
-          printf '%s' "$out" | grep -q '"safety"' || { echo "::error::no safety field in --json output"; exit 1; }
+          grep -q '"safety"' <<<"$out" || { echo "::error::no safety field in --json output"; exit 1; }
           shelp status
 
       - name: Blocked / non-command requests exit 2, not 1
@@ -306,13 +386,13 @@ jobs:
 
   e2e-macos:
     name: End-to-end macOS arm64
-    needs: [build-macos, models]
+    needs: [prepare, build-macos, models]
     runs-on: macos-15
     steps:
       # Checkout first: it cleans the workspace, which would delete downloaded artifacts.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/download-artifact@v5
         with:
@@ -343,8 +423,8 @@ jobs:
             set -e
             printf '%s\n' "$out"
             [ "$rc" -eq 0 ] || { echo "::error::$model exit code $rc"; exit 1; }
-            printf '%s' "$out" | grep -q '"safety"' || { echo "::error::$model: no safety field in --json output"; exit 1; }
-            printf '%s' "$out" | grep -q 'ipconfig getifaddr' || echo "::warning::$model: expected 'ipconfig getifaddr en0'"
+            grep -q '"safety"' <<<"$out" || { echo "::error::$model: no safety field in --json output"; exit 1; }
+            grep -q 'ipconfig getifaddr' <<<"$out" || echo "::warning::$model: expected 'ipconfig getifaddr en0'"
           done
           "$SHELP_BIN" init zsh > /tmp/shelp-hook.zsh && zsh -n /tmp/shelp-hook.zsh
           "$SHELP_BIN" status
@@ -369,7 +449,7 @@ jobs:
           [ "$rc" -eq 0 ] || { echo "::error::pkg: exit code $rc"; exit 1; }
           json="$(env -u SHELP_MODEL_DIR /usr/local/bin/shelp --json what is my ip address)"
           printf '%s\n' "$json"
-          printf '%s' "$json" | grep -q '"safety"' || { echo "::error::pkg: no safety field in --json output"; exit 1; }
+          grep -q '"safety"' <<<"$json" || { echo "::error::pkg: no safety field in --json output"; exit 1; }
           env -u SHELP_MODEL_DIR /usr/local/bin/shelp models
           env -u SHELP_MODEL_DIR /usr/local/bin/shelp stop || true
 
@@ -385,16 +465,16 @@ jobs:
 
   publish:
     name: Publish GitHub release
-    needs: [build-linux, build-macos, models, e2e-linux, e2e-macos]
+    needs: [prepare, build-linux, build-macos, models, e2e-linux, e2e-macos]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     outputs:
-      prerelease: ${{ steps.meta.outputs.prerelease }}
+      published: ${{ steps.meta.outputs.published }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/download-artifact@v5
         with:
@@ -418,9 +498,9 @@ jobs:
           cd dist
           files=(shelp_amd64.deb shelp-model-g270-v2_all.deb shelp-model-s135_all.deb
                  shelp-macos-arm64.pkg shelp-macos-arm64.tar.gz install.sh)
-          # arm64 is only built while the repository is public (see build-linux).
+          # arm64 follows the linux_arm64 input (see the prepare job).
           if [ -f shelp_arm64.deb ]; then files=(shelp_arm64.deb "${files[@]}")
-          else echo "::notice::shelp_arm64.deb not built (private repository); releasing without it"; fi
+          else echo "::notice::shelp_arm64.deb not built (linux_arm64 input); releasing without it"; fi
           for f in "${files[@]}"; do
             [ -f "$f" ] || { echo "::error::missing asset $f"; exit 1; }
           done
@@ -433,24 +513,27 @@ jobs:
 
       - name: Release metadata
         id: meta
+        env:
+          RELEASE_NAME: ${{ inputs.release_name }}
+          NOTES: ${{ inputs.notes }}
+          DRAFT: ${{ inputs.draft }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           version="${TAG#v}"
-          # Only tags with a pre-release suffix (v0.2.0-rc.1) are GitHub pre-releases.
-          # 0.x versions are previews, but they are published as normal releases so that
-          # .../releases/latest/download/<asset> (used by install.sh) points at them:
-          # GitHub never treats a pre-release as "latest".
-          case "$version" in
-            *-*) prerelease=true ;;
-            *)   prerelease=false ;;
-          esac
-          case "$version" in
-            0.*) title="shelp $version (preview)" ;;
-            *)   title="shelp $version" ;;
-          esac
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          title="$RELEASE_NAME"
+          if [ -z "$title" ]; then
+            case "$version" in
+              0.*) title="shelp $version (preview)" ;;
+              *)   title="shelp $version" ;;
+            esac
+          fi
+          # A draft or a pre-release is not what users get from .../releases/latest.
+          published=true
+          if [ "$DRAFT" = true ] || [ "$PRERELEASE" = true ]; then published=false; fi
           echo "title=$title" >> "$GITHUB_OUTPUT"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
           {
+            if [ -n "$NOTES" ]; then printf '%s\n\n' "$NOTES"; fi
             case "$version" in
               0.*) echo "> **$version is a preview.** The default model (shelp:g270-v2) is small and makes mistakes, especially on tasks it has never seen. Always read the command before you run it. Accuracy: docs/EVALUATION.md." ; echo ;;
             esac
@@ -481,27 +564,39 @@ jobs:
       - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          SHA: ${{ needs.prepare.outputs.sha }}
           TITLE: ${{ steps.meta.outputs.title }}
+          DRAFT: ${{ inputs.draft }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          MAKE_LATEST: ${{ inputs.make_latest }}
         run: |
           assets=(dist/shelp_amd64.deb dist/shelp-model-g270-v2_all.deb
                   dist/shelp-model-s135_all.deb dist/shelp-macos-arm64.pkg dist/shelp-macos-arm64.tar.gz
                   dist/install.sh dist/SHA256SUMS)
           [ -f dist/shelp_arm64.deb ] && assets+=(dist/shelp_arm64.deb)
-          flags=()
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          latest="$MAKE_LATEST"
+          # GitHub never makes a pre-release "latest".
+          if [ "$PRERELEASE" = true ]; then latest=false; fi
+          flags=(--prerelease="$PRERELEASE" --latest="$latest")
           if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-run for a release that already exists: replace the files, update the options.
             gh release upload "$TAG" "${assets[@]}" --clobber
-            gh release edit "$TAG" --title "$TITLE" "${flags[@]}"
+            gh release edit "$TAG" --title "$TITLE" --draft="$DRAFT" "${flags[@]}"
           else
-            gh release create "$TAG" "${assets[@]}" --verify-tag --title "$TITLE" \
+            # Creates the tag on the commit that was built (or reuses it; the prepare job
+            # checked that an existing tag points at this commit). A draft's tag is created
+            # when the draft is published.
+            if [ "$DRAFT" = true ]; then flags+=(--draft); fi
+            gh release create "$TAG" "${assets[@]}" --target "$SHA" --title "$TITLE" \
               --notes-file release-notes.md --generate-notes "${flags[@]}"
           fi
+          echo "Release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
 
   tap-update:
     name: Update Homebrew tap
-    needs: publish
-    if: github.repository_owner == 'Kanai2003' && needs.publish.outputs.prerelease != 'true'
+    needs: [prepare, publish]
+    # Only when asked (update_homebrew), and only for a published, non-pre-release release.
+    if: inputs.update_homebrew && needs.publish.outputs.published == 'true'
     runs-on: macos-15
     steps:
       - name: Check for tap token
@@ -516,7 +611,7 @@ jobs:
       - uses: actions/checkout@v5
         if: steps.token.outputs.present == 'true'
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
           path: shelp
 
       - uses: actions/checkout@v5

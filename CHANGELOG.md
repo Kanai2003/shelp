@@ -36,6 +36,9 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 - `install.sh` on macOS installs the release tarball into `~/.local`; Homebrew is opt-in with
   `SHELP_USE_BREW=1` (the `kanai2003/tap` tap is not published yet).
 - macOS builds run on `macos-15` runners.
+- Releases are started by hand (Actions > Release > Run workflow) with a version, release
+  name, notes, draft / pre-release / latest switches, Linux arm64 and Homebrew options. The
+  workflow creates the tag itself; pushes to `main` and tag pushes no longer release.
 
 ### Project
 - Dual license MIT OR Apache-2.0 everywhere (`LICENSE-MIT`, `LICENSE-APACHE`, Cargo.toml,
