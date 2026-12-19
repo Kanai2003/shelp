@@ -14,7 +14,8 @@
 #     checksum aborts before apt
 #   - Linux without apt (SHELP_NO_APT=1): unpacks dummy .debs with dpkg-deb into a temp HOME
 #   - macOS (uname shim: Darwin/arm64) without brew: tarball + model into a temp HOME;
-#     with a fake brew: `brew tap kanai2003/tap` + `brew install shelp`; Intel Mac refused
+#     with a fake brew: tarball unless SHELP_USE_BREW=1, then `brew tap kanai2003/tap` +
+#     `brew install shelp`; Intel Mac refused
 #   - build-tarball.sh layout, build-pkg.sh --dry-run payload/distribution.xml, uninstall.sh --dry-run,
 #     update-formula.sh idempotency (on a copy of the tap)
 # Exit code: 0 when every check passes, 1 otherwise.
@@ -228,7 +229,7 @@ fi
 # ---------- macOS arm64 without brew ----------
 {
   S="$T/shim-mac"; make_shims "$S" Darwin arm64
-  XENV="SHELP_NO_BREW=1" run_install mac "$S" "$T/h-mac" -- --with-s135; rc=$?
+  run_install mac "$S" "$T/h-mac" -- --with-s135; rc=$?
   check "mac: exit 0" [ $rc = 0 ]
   check "mac: binary installed and runs" bash -c "[ \"\$('$T/h-mac/.local/bin/shelp' --version)\" = 'shelp 0.1.0' ]"
   check "mac: g270 model installed" cmp -s "$MOD/shelp-g270-v2.gguf" "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf"
@@ -237,13 +238,13 @@ fi
   check "mac: PATH warning" has "$OUTF" "is not on your PATH"
   # second run: model already current, not downloaded again
   : > "$T/http.log"
-  XENV="SHELP_NO_BREW=1" run_install mac2 "$S" "$T/h-mac" --; rc=$?
+  run_install mac2 "$S" "$T/h-mac" --; rc=$?
   check "mac rerun: exit 0" [ $rc = 0 ]
   check "mac rerun: model not re-downloaded" bash -c "! grep -q 'GET /hf/shelp-g270-v2/shelp-g270-v2.gguf' '$T/http.log'"
   # corrupted model on the server side of the check: bad SHA256SUMS for models aborts
   cp "$MOD/SHA256SUMS" "$T/msums.bak"; sed -i "s/^[0-9a-f]*\(  shelp-g270-v2.gguf\)$/$(printf 'f%.0s' $(seq 64))\1/" "$MOD/SHA256SUMS"
   rm -f "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf"
-  XENV="SHELP_NO_BREW=1" run_install mac-bad "$S" "$T/h-mac" --; rc=$?
+  run_install mac-bad "$S" "$T/h-mac" --; rc=$?
   check "mac bad model sum: non-zero exit" [ $rc != 0 ]
   check "mac bad model sum: model not installed" [ ! -e "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf" ]
   cp "$T/msums.bak" "$MOD/SHA256SUMS"
@@ -251,24 +252,36 @@ fi
 
 # ---------- macOS arm64 without brew, --model s135 ----------
 S="$T/shim-mac-s135"; make_shims "$S" Darwin arm64
-XENV="SHELP_NO_BREW=1" run_install mac-s135 "$S" "$T/h-mac-s135" -- --model s135; rc=$?
+run_install mac-s135 "$S" "$T/h-mac-s135" -- --model s135; rc=$?
 check "mac --model s135: exit 0" [ $rc = 0 ]
 check "mac --model s135: s135 installed" cmp -s "$MOD/shelp-s135.gguf" "$T/h-mac-s135/.local/share/shelp/models/shelp-s135.gguf"
 check "mac --model s135: g270-v2 not downloaded" [ ! -e "$T/h-mac-s135/.local/share/shelp/models/shelp-g270-v2.gguf" ]
 
 # ---------- macOS arm64 with brew, --model g270 ----------
 S="$T/shim-brew-g270"; make_shims "$S" Darwin arm64 with_brew
-run_install brew-g270 "$S" "$T/h-brew-g270" -- --model g270; rc=$?
+XENV="SHELP_USE_BREW=1" run_install brew-g270 "$S" "$T/h-brew-g270" -- --model g270; rc=$?
 check "brew --model g270: exit 0" [ $rc = 0 ]
 check "brew --model g270: brew install" has "$S/log" "brew install shelp"
 check "brew --model g270: v1 file added" cmp -s "$MOD/shelp-g270.gguf" "$T/h-brew-g270/.local/share/shelp/models/shelp-g270.gguf"
 
 # ---------- macOS arm64 with brew ----------
 S="$T/shim-brew"; make_shims "$S" Darwin arm64 with_brew
-run_install brew "$S" "$T/h-brew" --; rc=$?
+XENV="SHELP_USE_BREW=1" run_install brew "$S" "$T/h-brew" --; rc=$?
 check "brew: exit 0" [ $rc = 0 ]
 check "brew: tap" has "$S/log" "brew tap kanai2003/tap"
 check "brew: install" has "$S/log" "brew install shelp"
+
+# ---------- macOS arm64 with brew installed, no opt-in: tarball, brew untouched ----------
+S="$T/shim-brew-default"; make_shims "$S" Darwin arm64 with_brew
+run_install brew-default "$S" "$T/h-brew-default" --; rc=$?
+check "brew present, default: exit 0" [ $rc = 0 ]
+check "brew present, default: brew not used" bash -c "! grep -q '^brew' '$S/log'"
+check "brew present, default: binary from tarball" [ -x "$T/h-brew-default/.local/bin/shelp" ]
+
+# ---------- SHELP_USE_BREW=1 without brew ----------
+S="$T/shim-nobrew-optin"; make_shims "$S" Darwin arm64
+XENV="SHELP_USE_BREW=1" run_install nobrew-optin "$S" "$T/h-nobrew-optin" --; rc=$?
+check "SHELP_USE_BREW=1 without brew: non-zero exit" [ $rc != 0 ]
 
 # ---------- unsupported ----------
 S="$T/shim-intel"; make_shims "$S" Darwin x86_64

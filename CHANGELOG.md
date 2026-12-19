@@ -29,15 +29,18 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 ### Packaging
 - Release packages: `shelp-model-g270-v2_all.deb` (default; `shelp` Depends on
   `shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135`) and `shelp-model-s135_all.deb`.
-  The macOS `.pkg` and Homebrew bundle g270-v2. Model files are published on Hugging Face
-  (https://huggingface.co/Kanai2003/shelp); packaging, `install.sh`, Homebrew and
+  The macOS `.pkg` bundles g270-v2. Model files are published on Hugging Face
+  (https://huggingface.co/Kanai2003/shelp); packaging, `install.sh` and
   `models/download.sh` download them from there.
 - The Gemma notice, Terms of Use and Prohibited Use Policy ship with the g270-v2 model.
+- `install.sh` on macOS installs the release tarball into `~/.local`; Homebrew is opt-in with
+  `SHELP_USE_BREW=1` (the `kanai2003/tap` tap is not published yet).
+- macOS builds run on `macos-15` runners.
 
 ### Project
 - Dual license MIT OR Apache-2.0 everywhere (`LICENSE-MIT`, `LICENSE-APACHE`, Cargo.toml,
   `.deb` copyright, macOS tarball).
-- All links, the Homebrew tap (`kanai2003/tap`), the macOS package id
+- All links, the planned Homebrew tap name (`kanai2003/tap`), the macOS package id
   (`io.github.kanai2003.shelp`) and the release workflow guard now use `Kanai2003/shelp`.
 - Added CODE_OF_CONDUCT.md, a pull request template, docs/EVALUATION.md (v1 and v2 accuracy,
   training setup), a new demo GIF and a `vhs` script to record it.

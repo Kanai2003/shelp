@@ -45,6 +45,18 @@ trap 'rm -rf "$WORK"' EXIT
 mode_is() { [ "$(stat -c %a "$1")" = "$2" ]; }
 field() { dpkg-deb -f "$1" "$2"; }
 
+# The personal names to keep out of packages are stored only as SHA-256 hashes
+# of the lowercase word, so this script never spells them out. Every word in
+# every text file under the given directories is hashed and compared.
+NAME_HASHES=(0764c17f821f05da47aae0a83d2a978a9c7ce171f40268772d89748d705a2c23 ead5ed81c19bf247c6ed0a50a0833c312e9a92862d0dba352a646170c40549e0)
+no_personal_names() {
+  { grep -rIhoE '[[:alpha:]]+' "$@" || true; } | tr '[:upper:]' '[:lower:]' | sort -u |
+    python3 -I -c 'import hashlib, sys
+bad = set(sys.argv[1:])
+hits = [w for w in sys.stdin.read().split() if hashlib.sha256(w.encode()).hexdigest() in bad]
+sys.exit(1 if hits else 0)' "${NAME_HASHES[@]}"
+}
+
 for deb in "${DEBS[@]}"; do
   base="$(basename "$deb")"
   echo "== $base"
@@ -73,7 +85,7 @@ for deb in "${DEBS[@]}"; do
   check "changelog.Debian.gz valid gzip" gzip -t "$doc/changelog.Debian.gz"
   check "changelog version matches" bash -c "zcat '$doc/changelog.Debian.gz' | head -1 | grep -qF '$pkg ($(field "$deb" Version))'"
   check "README present" test -f "$doc/README"
-  check "no personal names" bash -c "! grep -rIilE 'kanailal|manna' '$root' '$root/DEBIAN'"
+  check "no personal names" no_personal_names "$root" "$root/DEBIAN"
 
   case "$pkg" in
     shelp)

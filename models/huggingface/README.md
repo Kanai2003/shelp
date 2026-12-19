@@ -1,9 +1,8 @@
 ---
 license: gemma
 license_link: https://ai.google.dev/gemma/terms
-base_model:
-  - google/gemma-3-270m-it
-  - HuggingFaceTB/SmolLM2-135M-Instruct
+base_model: google/gemma-3-270m-it
+base_model_relation: finetune
 library_name: gguf
 pipeline_tag: text-generation
 language:
@@ -21,19 +20,22 @@ tags:
 
 GGUF models for [shelp](https://github.com/Kanai2003/shelp): plain English in, one shell
 command out, fully offline. shelp runs these files locally with llama.cpp; you normally get
-them through the shelp packages (`.deb`, macOS `.pkg`, Homebrew), which download them from
+them through the shelp packages (`.deb`, macOS `.pkg`, `install.sh`), which download them from
 here.
 
 **Latest model: `shelp-g270-v2`** (v2, December 2026). It is the default in every shelp
-install (`.deb`, macOS `.pkg`, Homebrew, `install.sh`); the other two are the earlier v1 models.
+install (`.deb`, macOS `.pkg`, `install.sh`); the other two are the earlier v1 models.
 
 | Folder | Model | Base | License of the weights | Size | shelp |
 |---|---|---|---|---|---|
-| [`shelp-g270-v2/`](shelp-g270-v2) | `shelp:g270-v2` | google/gemma-3-270m-it (LoRA fine-tune, v2) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | 292 MB | **latest and default** since shelp 0.2.0 |
-| [`shelp-s135/`](shelp-s135) | `shelp:s135` | HuggingFaceTB/SmolLM2-135M-Instruct (full fine-tune, v1) | Apache-2.0 | 145 MB | smaller, faster option |
-| [`shelp-g270/`](shelp-g270) | `shelp:g270` | google/gemma-3-270m-it (full fine-tune, v1) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | 292 MB | v1, `--model g270` |
+| [`shelp-g270-v2/`](https://huggingface.co/Kanai2003/shelp/tree/main/shelp-g270-v2) | `shelp:g270-v2` | google/gemma-3-270m-it (LoRA fine-tune, v2) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | 292 MB | **latest and default** since shelp 0.2.0 |
+| [`shelp-s135/`](https://huggingface.co/Kanai2003/shelp/tree/main/shelp-s135) | `shelp:s135` | HuggingFaceTB/SmolLM2-135M-Instruct (full fine-tune, v1) | Apache-2.0 | 145 MB | smaller, faster option |
+| [`shelp-g270/`](https://huggingface.co/Kanai2003/shelp/tree/main/shelp-g270) | `shelp:g270` | google/gemma-3-270m-it (full fine-tune, v1) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | 292 MB | v1, `--model g270` |
 
 All files are Q8_0. `SHA256SUMS` lists every `.gguf` (bare file names).
+
+The Hub's model tree lists Gemma 3 270M, the base of the default model. `shelp-s135` is
+built on [HuggingFaceTB/SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct).
 
 ## Licenses
 
@@ -53,7 +55,7 @@ This repository holds models under two licenses; each folder carries its own ter
 
 ## Use
 
-With shelp installed, nothing to do: every install path (`.deb`, macOS `.pkg`, Homebrew,
+With shelp installed, nothing to do: every install path (`.deb`, macOS `.pkg`,
 `install.sh`) brings the latest model, `shelp-g270-v2`, as the default.
 
 **Install with a specific model.** Pick the model package on Debian/Ubuntu
@@ -91,7 +93,7 @@ prompt); the app builds it. Each answer is three lines: `command:`, `safety:`
 
 v1 and v2 use different test splits (v1: 280 rows; v2: family-held-out files of 1,500 rows),
 so compare within a column. Details:
-[docs/EVALUATION.md](https://github.com/Kanai2003/shelp/blob/main/docs/EVALUATION.md).
+[EVALUATION.md on GitHub](https://github.com/Kanai2003/shelp/blob/main/docs/EVALUATION.md).
 
 ## Limitations
 

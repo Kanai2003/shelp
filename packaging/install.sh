@@ -27,7 +27,8 @@
 #                   models are fetched from $SHELP_MODELS_URL/shelp-<m>/shelp-<m>.gguf and
 #                   checked against $SHELP_MODELS_URL/SHA256SUMS
 #   SHELP_PREFIX    install prefix for the non-packaged installs (default ~/.local)
-#   SHELP_NO_BREW=1 on macOS, do not use Homebrew even if it is installed
+#   SHELP_USE_BREW=1 on macOS, install with Homebrew (`brew tap kanai2003/tap`) instead of
+#                   the release tarball. Off by default: the tap is not published yet.
 #   SHELP_NO_APT=1  on Linux, do not use apt (use the user-local install from the .deb files)
 #
 # What it does:
@@ -35,8 +36,8 @@
 #     (+ shelp-model-s135_all.deb) and SHA256SUMS, checks them, runs
 #     `sudo apt install ./shelp_<arch>.deb ./shelp-model-g270-v2_all.deb`.
 #   Other Linux amd64/arm64: unpacks the same .deb files with dpkg-deb into ~/.local.
-#   macOS Apple Silicon: `brew tap kanai2003/tap && brew install shelp` if brew exists, else
-#     the tarball + model from the release into ~/.local.
+#   macOS Apple Silicon: the tarball + model from the release into ~/.local
+#     (or `brew tap kanai2003/tap && brew install shelp` with SHELP_USE_BREW=1).
 # Exit codes: 0 ok (or command printed for you to run), 1 error / unsupported, 2 usage.
 
 set -eu
@@ -281,7 +282,9 @@ install_macos_tarball() {
     mkdir -p "$TMP/x" "$PREFIX/bin" "$PREFIX/share/doc/shelp"
     tar -xzf "$TMP/shelp-macos-arm64.tar.gz" -C "$TMP/x" || die "cannot extract the tarball"
     _top=$(find "$TMP/x" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-    [ -n "$_top" ] && [ -f "$_top/bin/shelp" ] || die "bin/shelp not found in the tarball"
+    if [ -z "$_top" ] || [ ! -f "$_top/bin/shelp" ]; then
+      die "bin/shelp not found in the tarball"
+    fi
     cp "$_top/bin/shelp" "$PREFIX/bin/shelp.new" && chmod 0755 "$PREFIX/bin/shelp.new"
     mv -f "$PREFIX/bin/shelp.new" "$PREFIX/bin/shelp"
     cp -R "$_top"/share/doc/shelp/. "$PREFIX/share/doc/shelp/" 2>/dev/null || true
@@ -329,7 +332,8 @@ case "$OS" in
     fi ;;
   Darwin)
     [ "$ARCH" = arm64 ] || die "Intel Macs are not supported yet (Apple Silicon only)."
-    if [ "${SHELP_NO_BREW:-0}" != 1 ] && have brew; then
+    if [ "${SHELP_USE_BREW:-0}" = 1 ]; then
+      have brew || die "SHELP_USE_BREW=1 but brew is not installed"
       install_brew
     else
       install_macos_tarball

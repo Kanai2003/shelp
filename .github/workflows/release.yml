@@ -111,7 +111,7 @@ jobs:
     # Only in the home repository (Kanai2003/shelp); never on forks.
     if: github.repository_owner == 'Kanai2003'
     name: Build macOS arm64
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
@@ -307,7 +307,7 @@ jobs:
   e2e-macos:
     name: End-to-end macOS arm64
     needs: [build-macos, models]
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       # Checkout first: it cleans the workspace, which would delete downloaded artifacts.
       - uses: actions/checkout@v5
@@ -469,7 +469,7 @@ jobs:
           sudo installer -pkg shelp-macos-arm64.pkg -target /
           ```
 
-          Also available: Homebrew (`brew tap kanai2003/tap && brew install shelp`), and `install.sh` (`curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model: install it instead of (or with) the g270-v2 package, or run install.sh with `--model s135` (choices: `g270-v2` default, `s135`, `g270`). Select a model with `shelp --model`, `SHELP_MODEL` or `model = "..."` in `~/.config/shelp/config.toml`. Model files: https://huggingface.co/Kanai2003/shelp. `shelp-macos-arm64.tar.gz` is the binary without a model, used by Homebrew.
+          Also available: `install.sh` (`curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model: install it instead of (or with) the g270-v2 package, or run install.sh with `--model s135` (choices: `g270-v2` default, `s135`, `g270`). Select a model with `shelp --model`, `SHELP_MODEL` or `model = "..."` in `~/.config/shelp/config.toml`. Model files: https://huggingface.co/Kanai2003/shelp. `shelp-macos-arm64.tar.gz` is the binary without a model, used by `install.sh` on macOS. Homebrew is not available yet (the tap is not published).
 
           Model weights: `shelp-model-g270-v2` (and the model in the .pkg) is a modified derivative of Gemma 3 270M. Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy. `shelp-model-s135` is derived from SmolLM2-135M-Instruct (Apache-2.0).
 
@@ -502,7 +502,7 @@ jobs:
     name: Update Homebrew tap
     needs: publish
     if: github.repository_owner == 'Kanai2003' && needs.publish.outputs.prerelease != 'true'
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Check for tap token
         id: token

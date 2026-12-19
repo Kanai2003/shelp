@@ -51,7 +51,10 @@ while [ $# -gt 0 ]; do
     *) usage >&2; exit 2 ;;
   esac
 done
-[ -n "$BINARY" ] && [ -n "$MODEL_DIR" ] || { usage >&2; exit 2; }
+if [ -z "$BINARY" ] || [ -z "$MODEL_DIR" ]; then
+  usage >&2
+  exit 2
+fi
 
 # Fail early and clearly off macOS.
 if [ "$DRY" = 0 ]; then
@@ -209,7 +212,9 @@ if [ "$DRY" = 1 ]; then
 fi
 
 # ---------- build ----------
-command -v xattr >/dev/null 2>&1 && xattr -cr "$P" || true
+if command -v xattr >/dev/null 2>&1; then
+  xattr -cr "$P" || true
+fi
 mkdir -p "$W/pkgs" "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 PKG="$OUT/shelp-macos-arm64.pkg"

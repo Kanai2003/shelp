@@ -5,8 +5,8 @@ Apple Silicon (arm64) only, macOS 13 or newer.
 | Way | What you get | Use it when |
 |---|---|---|
 | **`shelp-macos-arm64.pkg`** (main) | `/usr/local/bin/shelp` + the default g270-v2 model, one double-click | most people |
-| Homebrew: `brew tap kanai2003/tap && brew install shelp` | `$(brew --prefix)/bin/shelp` + model | you manage tools with Homebrew |
-| `curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh \| sh` | Homebrew if present, else `~/.local` (no sudo) | scripted / no admin rights |
+| `curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh \| sh` | `~/.local` (no sudo) | scripted / no admin rights |
+| Homebrew: **not available yet** (the `kanai2003/tap` tap is not published) | — | — |
 
 Install only one of them. If you have both, whichever `bin` comes first on your `PATH` wins
 (`which -a shelp` shows them).
@@ -60,18 +60,18 @@ sudo /usr/local/share/shelp/uninstall.sh
 ```
 
 It removes the files above and runs `pkgutil --forget io.github.kanai2003.shelp`. Remove the
-`eval "$(shelp init zsh)"` line from `~/.zshrc` yourself. (Homebrew: `brew uninstall shelp &&
-brew untap kanai2003/tap`.)
+`eval "$(shelp init zsh)"` line from `~/.zshrc` yourself. (install.sh: `rm -rf ~/.local/bin/shelp
+~/.local/share/doc/shelp ~/.local/share/shelp`.)
 
 ## The tarball
 
-`shelp-macos-arm64.tar.gz` (binary + docs, no model) exists for the Homebrew formula and
-install.sh. If you download it with a browser, clear the quarantine flag before running it:
+`shelp-macos-arm64.tar.gz` (binary + docs, no model) exists for install.sh (and the
+Homebrew formula, once the tap is published). If you download it with a browser, clear the quarantine flag before running it:
 `xattr -d com.apple.quarantine bin/shelp`.
 
 ## Building (maintainers)
 
-On an Apple Silicon Mac (or a `macos-14` CI runner), after `cargo build --release` in `app/`:
+On an Apple Silicon Mac (or a `macos-15` CI runner), after `cargo build --release` in `app/`:
 
 ```sh
 packaging/stage-models.sh --only g270-v2                 # -> dist/models/shelp-g270-v2.gguf

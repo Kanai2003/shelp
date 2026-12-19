@@ -98,7 +98,7 @@ Everything is on the [latest release](https://github.com/Kanai2003/shelp/release
 | `shelp-model-g270-v2_all.deb` | the default model, shelp:g270-v2 (~260 MB download); needed by either `shelp_*.deb` |
 | `shelp-model-s135_all.deb` | optional smaller, faster model (~145 MB) |
 | `shelp-macos-arm64.pkg` | macOS installer: shelp plus the default model |
-| `shelp-macos-arm64.tar.gz` | macOS binary without a model (used by Homebrew) |
+| `shelp-macos-arm64.tar.gz` | macOS binary without a model (used by `install.sh`) |
 | `install.sh` | optional install script (see [Other ways to install](#other-ways-to-install)) |
 | `SHA256SUMS` | checksums: `sha256sum -c SHA256SUMS --ignore-missing` (macOS: `shasum -a 256 -c SHA256SUMS --ignore-missing`) |
 
@@ -118,8 +118,8 @@ Then try `shelp what is my ip address`. The manual is `man shelp`.
 
 ### macOS (Apple Silicon)
 
-Download `shelp-macos-arm64.pkg` and double-click it. v0.1.0 is **not signed or notarized**
-yet, so the first time macOS blocks it:
+Download `shelp-macos-arm64.pkg` and double-click it. The `.pkg` is **not signed or notarized**
+yet (as of 0.2.0), so the first time macOS blocks it:
 
 1. In the "could not verify" dialog, click **Done** (not "Move to Trash").
 2. Open **System Settings > Privacy & Security**, scroll down to the message about
@@ -155,17 +155,13 @@ prompt line into a command in place.
 
 ### Other ways to install
 
-- **Homebrew (macOS):**
-  ```sh
-  brew tap kanai2003/tap
-  brew install shelp
-  ```
-  Use either Homebrew or the `.pkg`, not both.
 - **install.sh** (optional): downloads the right files from the latest release and installs
-  them (apt on Debian/Ubuntu; Homebrew on macOS if you have it, otherwise `~/.local`):
+  them (apt on Debian/Ubuntu; on macOS the binary and model go into `~/.local`):
   ```sh
   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
   ```
+- **Homebrew (macOS): not available yet.** The `kanai2003/tap` tap is not published, so
+  `brew tap kanai2003/tap` fails. Use the `.pkg` or `install.sh` for now.
 
 ### Install with a specific model
 
@@ -187,7 +183,7 @@ one folder per model with its license files.
   ```
   `g270` (v1) has no package; install.sh puts its file in `~/.local/share/shelp/models` next to
   g270-v2.
-- **macOS `.pkg` or Homebrew:** both bring g270-v2. Add another model with `models/download.sh`
+- **macOS `.pkg`:** brings g270-v2. Add another model with `models/download.sh`
   or one `curl` (below).
 - **Any system, by hand:** put the file in `~/.local/share/shelp/models/` (one of the folders
   shelp searches):
@@ -307,7 +303,7 @@ GGUF run (Kaggle did not report it). Definitions, training setup and the
 local GGUF runs: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 `g270-v2` is the latest model and the default: every install path (`.deb`, macOS `.pkg`,
-Homebrew, `install.sh`, `models/download.sh`) gets it with no flags. `s135` is about twice as fast and half the size, a good pick for small
+`install.sh`, `models/download.sh`) gets it with no flags. `s135` is about twice as fast and half the size, a good pick for small
 machines; `g270` (v1) is better on rewordings of its training tasks. All are quantized to Q8_0.
 Model files are on Hugging Face: [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp), one folder per model
 with its license files (`shelp-g270-v2/`, `shelp-s135/`, `shelp-g270/`); the app releases package the
@@ -345,8 +341,8 @@ sudo apt remove shelp shelp-model-g270-v2 shelp-model-s135
 rm -f ~/.local/share/shelp/models/shelp-*.gguf   # models you copied in by hand
 # macOS, installed from the .pkg
 sudo /usr/local/share/shelp/uninstall.sh
-# macOS, installed with Homebrew
-brew uninstall shelp && brew untap kanai2003/tap
+# macOS, installed with install.sh
+rm -rf ~/.local/bin/shelp ~/.local/share/doc/shelp ~/.local/share/shelp
 ```
 
 Then remove the `eval "$(shelp init …)"` line from your shell startup file, and optionally
@@ -420,7 +416,7 @@ Bug reports, wrong-command reports and pull requests are welcome. Read
 ## Maintainers: releasing
 
 1. **Models (once per model version).** The GGUF files live on Hugging Face,
-   [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp), which CI, Homebrew, `install.sh` and `models/download.sh`
+   [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp), which CI, `install.sh` and `models/download.sh`
    download from (`<repo>/resolve/main/shelp-<key>/shelp-<key>.gguf`, checked against
    `SHA256SUMS`). The model card is [models/huggingface/README.md](models/huggingface/README.md).
    ```sh
@@ -444,8 +440,9 @@ Bug reports, wrong-command reports and pull requests are welcome. Read
    and `SHA256SUMS` (bare file names). Tags with a suffix
    (`v0.2.0-rc.1`) become pre-releases; plain tags become the latest release (0.x is titled
    "preview"). You can re-run it for an existing tag from the Actions tab (workflow_dispatch).
-3. **Homebrew tap.** If the repository secret `HOMEBREW_TAP_TOKEN` (a token with push access
-   to `Kanai2003/homebrew-tap`) is set, the release workflow updates the formula
-   automatically. Otherwise, run
+3. **Homebrew tap (not set up yet).** The `Kanai2003/homebrew-tap` repository does not exist
+   yet; the release workflow skips this step while the `HOMEBREW_TAP_TOKEN` secret is unset.
+   Once the tap exists: with `HOMEBREW_TAP_TOKEN` (a token with push access to
+   `Kanai2003/homebrew-tap`) set, the release workflow updates the formula automatically. Otherwise, run
    `packaging/update-formula.sh --version 0.2.0 --from-release --tap-dir ../homebrew-tap`
    and push the tap by hand.
