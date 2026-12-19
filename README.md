@@ -27,10 +27,10 @@ runs it.
 It knows two environments: **Debian/Ubuntu with bash** and **macOS (Apple Silicon) with zsh**.
 
 > [!WARNING]
-> **v0.1.0 is a preview.** The default model gets about **46%** of held-out test requests
-> exactly right and labels safety correctly about **95%** of the time, but it rarely solves
-> tasks it has never seen. **Always read the command before you press Enter.**
-> Numbers below and in [docs/EVALUATION.md](docs/EVALUATION.md).
+> **v0.2.0 is a preview.** The default model, `shelp:g270-v2`, fixes 85% of the known v1
+> failures but still gets only about 10% of never-seen tasks right and mislabels safety more
+> often than v1 (the built-in guard raises risky `safe` answers to `confirm`). **Always read
+> the command before you press Enter.** Numbers below and in [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Features
 
@@ -42,8 +42,8 @@ It knows two environments: **Debian/Ubuntu with bash** and **macOS (Apple Silico
 - **Never runs anything.** The shell hook only puts the command on your prompt line.
 - **Guardrails.** Risky patterns (`rm`, `sudo`, `kill`, `dd`, force-push, ...) are never
   labelled `safe`; a label can only be raised.
-- **Three models:** `shelp:g270` (default), `shelp:s135` (smaller, faster) and the
-  experimental `shelp:g270-v2`.
+- **Three models:** `shelp:g270-v2` (default), `shelp:s135` (smaller, faster) and the v1
+  `shelp:g270`.
 
 ## Demo
 
@@ -80,7 +80,7 @@ To record a new demo GIF, see [docs/media/README.md](docs/media/README.md) (one 
 
 ## Install
 
-shelp v0.1.0 is a **preview**. It runs on:
+shelp v0.2.0 is a **preview**. It runs on:
 
 - **Linux:** Ubuntu 22.04 or newer, Debian 12 or newer (and derivatives with glibc 2.34+),
   amd64 or arm64.
@@ -95,7 +95,7 @@ Everything is on the [latest release](https://github.com/Kanai2003/shelp/release
 |---|---|
 | `shelp_amd64.deb` | shelp for Debian/Ubuntu on x86-64 |
 | `shelp_arm64.deb` | shelp for Debian/Ubuntu on ARM64 |
-| `shelp-model-g270_all.deb` | the default model (~290 MB); needed by either `shelp_*.deb` |
+| `shelp-model-g270-v2_all.deb` | the default model, shelp:g270-v2 (~260 MB download); needed by either `shelp_*.deb` |
 | `shelp-model-s135_all.deb` | optional smaller, faster model (~145 MB) |
 | `shelp-macos-arm64.pkg` | macOS installer: shelp plus the default model |
 | `shelp-macos-arm64.tar.gz` | macOS binary without a model (used by Homebrew) |
@@ -104,11 +104,11 @@ Everything is on the [latest release](https://github.com/Kanai2003/shelp/release
 
 ### Debian / Ubuntu
 
-Download `shelp_amd64.deb` (or `shelp_arm64.deb`) and `shelp-model-g270_all.deb`, then install
+Download `shelp_amd64.deb` (or `shelp_arm64.deb`) and `shelp-model-g270-v2_all.deb`, then install
 both with one command:
 
 ```sh
-sudo apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb
+sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb
 ```
 
 Both files go in the same command because `shelp` depends on a model package, and apt can only
@@ -167,11 +167,11 @@ prompt line into a command in place.
   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
   ```
 - **Smaller model (s135):** on Debian/Ubuntu, `sudo apt install ./shelp-model-s135_all.deb`
-  (it can replace g270 or sit next to it). On macOS:
+  (it can replace g270-v2 or sit next to it). On macOS:
   ```sh
   mkdir -p ~/.local/share/shelp/models
   curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-    https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-s135.gguf
+    https://github.com/Kanai2003/shelp/releases/download/models-v2/shelp-s135.gguf
   ```
   Then use `shelp --model s135 ...`, or set `model = "s135"` in the config file.
 
@@ -187,7 +187,7 @@ shelp -- status                              # ask about the word "status", not 
 
 | Option / command | What it does |
 |---|---|
-| `--model g270\|s135\|g270-v2` | Model to use (default `g270`) |
+| `--model g270-v2\|s135\|g270` | Model to use (default `g270-v2`, or any installed model) |
 | `--no-lookup` | Always ask the model (skip the built-in table of verified commands) |
 | `--os macos\|debian`, `--shell zsh\|bash` | Override detection (Linux is always treated as `debian`) |
 | `--json` / `--raw` | Machine-readable answer / the model's raw three-line answer |
@@ -203,7 +203,7 @@ Exit codes: `0` a command was given, `2` no command (blocked, or not a shell tas
 `~/.config/shelp/config.toml` (or `$XDG_CONFIG_HOME/shelp/config.toml`), all keys optional:
 
 ```toml
-model = "g270"        # or "s135", "g270-v2"
+model = "g270-v2"     # or "s135", "g270"
 idle_timeout = 300    # seconds the daemon keeps the model loaded after the last request
 lookup = true         # answer common requests from the verified table first
 os = "debian"         # "debian" or "macos"; normally detected
@@ -255,9 +255,9 @@ itself never executes anything.
 
 | Model | Default | Base model | File size | RAM in use | License of the weights |
 |---|---|---|---|---|---|
-| `shelp:g270` | yes | [Gemma 3 270M](https://huggingface.co/google/gemma-3-270m-it) (instruct) | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
+| `shelp:g270-v2` | yes | [Gemma 3 270M](https://huggingface.co/google/gemma-3-270m-it) (instruct), LoRA | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
 | `shelp:s135` | | [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) | ~145 MB | ~320 MB | Apache-2.0 |
-| `shelp:g270-v2` | experimental | Gemma 3 270M (instruct), LoRA | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
+| `shelp:g270` (v1) | | Gemma 3 270M (instruct) | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
 
 ### Accuracy
 
@@ -277,25 +277,27 @@ rows), so compare within a column, not across versions. s135 paraphrase is from 
 GGUF run (Kaggle did not report it). Definitions, training setup and the
 local GGUF runs: [docs/EVALUATION.md](docs/EVALUATION.md).
 
-`g270` is the default; `s135` is about twice as fast and half the size, a good pick for small
-machines. Both were
-fine-tuned on the dataset in [dataset/](dataset/) and quantized to Q8_0. Model files are
-published as assets of the [`models-v1` release](https://github.com/Kanai2003/shelp/releases/tag/models-v1)
-and packaged as `shelp-model-g270` / `shelp-model-s135`.
+`g270-v2` is the default. `s135` is about twice as fast and half the size, a good pick for small
+machines; `g270` (v1) is better on rewordings of its training tasks. All are quantized to Q8_0.
+Model files are assets of the [`models-v2` release](https://github.com/Kanai2003/shelp/releases/tag/models-v2)
+(`shelp-g270-v2.gguf`, `shelp-s135.gguf`, `shelp-g270.gguf`); the app releases package the
+first two as `shelp-model-g270-v2` and `shelp-model-s135`. If no model is chosen and g270-v2 is
+not installed, shelp uses whichever model is.
 
-### shelp:g270-v2 (experimental)
+### shelp:g270-v2 (default)
 
 v1 memorised its training tasks (about 4% right on tasks it never saw). **v2** is a LoRA
 fine-tune of Gemma 3 270M on [shelp-dataset-v2](dataset/v2/README.md): many more tasks, at
 least ten wordings each, and a test split made of whole task families the model never saw.
 It uses a shorter prompt (no system prompt) that the app selects automatically.
 
-It finds more unseen tasks than v1 but is weaker on paraphrases and safety labels, so it stays
-experimental and v1 stays the default. v2 weights are not in a release yet. Train it with
+It finds more unseen tasks than v1 and fixes most known v1 failures, but is weaker on
+paraphrases and safety labels (the guard still raises risky `safe` answers). It was trained with
 [training/notebooks/v2/shelp_g270_lora_v2.ipynb](training/notebooks/v2/shelp_g270_lora_v2.ipynb)
 (Kaggle, steps in [training/guides/09-v2-dataset-kaggle.md](training/guides/09-v2-dataset-kaggle.md);
-version runs from the command line: [08](training/guides/08-v2-lora-version-runs.md)),
-then put the GGUF where shelp looks for models and select it:
+version runs from the command line: [08](training/guides/08-v2-lora-version-runs.md)).
+The packages install it for you; to use a GGUF you trained yourself, put it where shelp looks
+for models:
 
 ```sh
 mkdir -p ~/.local/share/shelp/models
@@ -309,7 +311,7 @@ shelp models                                    # lists what is installed
 ```sh
 shelp stop
 # Debian / Ubuntu
-sudo apt remove shelp shelp-model-g270 shelp-model-s135
+sudo apt remove shelp shelp-model-g270-v2 shelp-model-s135
 rm -f ~/.local/share/shelp/models/shelp-*.gguf   # models you copied in by hand
 # macOS, installed from the .pkg
 sudo /usr/local/share/shelp/uninstall.sh
@@ -388,25 +390,30 @@ Bug reports, wrong-command reports and pull requests are welcome. Read
 ## Maintainers: releasing
 
 1. **Models (once per model version).** The GGUF files are uploaded to a separate, fixed
-   release that CI, Homebrew and `models/download.sh` download from. Create it once:
+   release, `models-v2`, that CI, Homebrew, `install.sh` and `models/download.sh` download from.
+   Create it once:
    ```sh
-   packaging/stage-models.sh            # -> dist/models/{shelp-g270.gguf,shelp-s135.gguf,SHA256SUMS}
-   gh release create models-v1 dist/models/* --prerelease \
-     --title "shelp models v1" --notes "GGUF model files for shelp (v1). See README for licenses."
+   packaging/stage-models.sh --only g270-v2 && packaging/stage-models.sh --only s135 \
+     && packaging/stage-models.sh --only g270
+   # -> dist/models/{shelp-g270-v2.gguf,shelp-s135.gguf,shelp-g270.gguf,SHA256SUMS}
+   gh release create models-v2 dist/models/shelp-*.gguf dist/models/SHA256SUMS --prerelease \
+     --title "shelp models v2" --notes "GGUF model files for shelp. See README for licenses."
    ```
+   (Or on github.com: Releases > Draft a new release > tag `models-v2` > attach the four files >
+   tick "Set as a pre-release" > Publish.)
    Upload it once and leave it a pre-release, so it never becomes the repository's "latest"
    release (`.../releases/latest/download/...`, which `install.sh` and the README links use,
    must point at the app release). Release assets live only on GitHub Releases, never in git.
 2. **App release.** Bump `version` in `app/Cargo.toml`, run `app/scripts/third-party-licenses.sh`,
    merge to `main`, then:
    ```sh
-   git tag v0.1.0 && git push origin v0.1.0
+   git tag v0.2.0 && git push origin v0.2.0
    ```
    [`release.yml`](.github/workflows/release.yml) builds Linux amd64/arm64 on `ubuntu-22.04`
    runners (and fails if the binary needs a glibc symbol newer than 2.35) and macOS arm64,
-   runs unit tests, builds the `.deb` files, the macOS `.pkg` (g270 bundled, unsigned) and the
+   runs unit tests, builds the `.deb` files, the macOS `.pkg` (g270-v2 bundled, unsigned) and the
    tarball, installs them on clean runners and asks a real question, then publishes the release
-   with `shelp_amd64.deb`, `shelp_arm64.deb`, `shelp-model-g270_all.deb`,
+   with `shelp_amd64.deb`, `shelp_arm64.deb`, `shelp-model-g270-v2_all.deb`,
    `shelp-model-s135_all.deb`, `shelp-macos-arm64.pkg`, `shelp-macos-arm64.tar.gz`, `install.sh`
    and `SHA256SUMS` (bare file names). Tags with a suffix
    (`v0.2.0-rc.1`) become pre-releases; plain tags become the latest release (0.x is titled
@@ -414,5 +421,5 @@ Bug reports, wrong-command reports and pull requests are welcome. Read
 3. **Homebrew tap.** If the repository secret `HOMEBREW_TAP_TOKEN` (a token with push access
    to `Kanai2003/homebrew-tap`) is set, the release workflow updates the formula
    automatically. Otherwise, run
-   `packaging/update-formula.sh --version 0.1.0 --from-release --tap-dir ../homebrew-tap`
+   `packaging/update-formula.sh --version 0.2.0 --from-release --tap-dir ../homebrew-tap`
    and push the tap by hand.

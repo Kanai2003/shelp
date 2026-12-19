@@ -20,9 +20,20 @@ pub struct ModelInfo {
     pub license: &'static str,
 }
 
-pub const DEFAULT_MODEL: &str = "g270";
+pub const DEFAULT_MODEL: &str = "g270-v2";
 
 pub const MODELS: &[ModelInfo] = &[
+    ModelInfo {
+        // v2: LoRA on Gemma 3 270M, shelp-dataset-v2 (training/notebooks/v2/shelp_g270_lora_v2.ipynb).
+        key: "g270-v2",
+        name: "shelp:g270-v2",
+        file: "shelp-g270-v2.gguf",
+        deb_package: "shelp-model-g270-v2",
+        chat_format: ChatFormat::Gemma,
+        style: PromptStyle::V2,
+        base_model: "google/gemma-3-270m-it",
+        license: "Gemma Terms of Use (https://ai.google.dev/gemma/terms)",
+    },
     ModelInfo {
         key: "g270",
         name: "shelp:g270",
@@ -42,17 +53,6 @@ pub const MODELS: &[ModelInfo] = &[
         style: PromptStyle::V1,
         base_model: "HuggingFaceTB/SmolLM2-135M-Instruct",
         license: "Apache-2.0",
-    },
-    ModelInfo {
-        // v2: LoRA on Gemma 3 270M, shelp-dataset-v2 (training/notebooks/v2/shelp_g270_lora_v2.ipynb).
-        key: "g270-v2",
-        name: "shelp:g270-v2",
-        file: "shelp-g270-v2.gguf",
-        deb_package: "shelp-model-g270-v2",
-        chat_format: ChatFormat::Gemma,
-        style: PromptStyle::V2,
-        base_model: "google/gemma-3-270m-it",
-        license: "Gemma Terms of Use (https://ai.google.dev/gemma/terms)",
     },
 ];
 
@@ -113,6 +113,24 @@ fn clean(p: &Path) -> PathBuf {
     p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
 }
 
+/// The model to use when none was chosen (flag, SHELP_MODEL, config): DEFAULT_MODEL when its
+/// file is installed, otherwise the first installed model in MODELS order (so a machine that
+/// only has, say, shelp-model-s135 still works). Falls back to DEFAULT_MODEL when none is.
+pub fn default_model() -> &'static ModelInfo {
+    default_model_in(&search_dirs())
+}
+
+pub fn default_model_in(dirs: &[PathBuf]) -> &'static ModelInfo {
+    let default = lookup(DEFAULT_MODEL).expect("DEFAULT_MODEL is in MODELS");
+    if find_in(default, dirs).is_some() {
+        return default;
+    }
+    MODELS
+        .iter()
+        .find(|m| find_in(m, dirs).is_some())
+        .unwrap_or(default)
+}
+
 /// What to tell the user when a model file is missing.
 pub fn install_hint(model: &ModelInfo) -> String {
     format!(
@@ -124,6 +142,19 @@ pub fn install_hint(model: &ModelInfo) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_falls_back_to_an_installed_model() {
+        let dir = std::env::temp_dir().join(format!("shelp-default-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dirs = std::slice::from_ref(&dir);
+        assert_eq!(default_model_in(dirs).key, DEFAULT_MODEL); // nothing installed
+        std::fs::write(dir.join("shelp-s135.gguf"), b"GGUF").unwrap();
+        assert_eq!(default_model_in(dirs).key, "s135");
+        std::fs::write(dir.join("shelp-g270-v2.gguf"), b"GGUF").unwrap();
+        assert_eq!(default_model_in(dirs).key, "g270-v2");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn lookup_forms() {

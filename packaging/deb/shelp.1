@@ -26,13 +26,15 @@ The first request starts a per-user background daemon that keeps the model
 loaded; it exits by itself after an idle timeout (300 seconds by default).
 .SH OPTIONS
 .TP
-.BR \-\-model " g270|s135|g270-v2"
-Model to use (default g270). Models are provided by the
-.B shelp-model-g270
-and
+.BR \-\-model " g270-v2|s135|g270"
+Model to use (default g270-v2; if it is not installed, any installed model).
+Models are provided by the
+.B shelp-model-g270-v2
+(default),
 .B shelp-model-s135
-packages. g270-v2 (experimental) is used when shelp-g270-v2.gguf is in a model
-directory.
+and
+.B shelp-model-g270
+packages.
 .TP
 .BR \-\-os " debian|macos"
 Target operating system for the command (default: detected).
@@ -84,7 +86,7 @@ to ask about the word "status" instead of running the subcommand.
 .SH ENVIRONMENT
 .TP
 .B SHELP_MODEL
-Default model (g270, s135 or g270-v2).
+Default model (g270-v2, s135 or g270).
 .TP
 .B SHELP_IDLE_TIMEOUT
 Daemon idle timeout in seconds.

@@ -31,7 +31,7 @@ The end-to-end tests that load a real model are skipped unless you point them at
 files:
 
 ```sh
-packaging/stage-models.sh                       # -> dist/models/*.gguf (from the models-v1 release)
+packaging/stage-models.sh                       # -> dist/models/*.gguf (from the models-v2 release)
 SHELP_TEST_MODEL_DIR="$PWD/dist/models" cargo test --manifest-path app/Cargo.toml
 ```
 
@@ -115,7 +115,7 @@ The same goes for the guard patterns: `app/src/guard.rs` ports `CONFIRM_MARKERS`
 
 Model weights (`*.gguf`, `*.safetensors`, checkpoints, zipped Hugging Face exports), generated
 datasets and per-row eval outputs are ignored by `.gitignore` and must not be committed. Model
-files are published as GitHub Release assets (the `models-v1` release); `models/download.sh`
+files are published as GitHub Release assets (the `models-v2` release); `models/download.sh`
 and `packaging/stage-models.sh` fetch them. Eval runs commit only their `summary.md` /
 `summary.json` under `eval/results/`. Release packages (`.deb`, `.pkg`, tarball) are built by
 CI and published on GitHub Releases; `dist/` is never committed.

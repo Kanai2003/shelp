@@ -2,7 +2,7 @@
 //! `~/.config/shelp/config.toml` (on macOS too). Every field is optional:
 //!
 //! ```toml
-//! model = "g270"        # or "s135", "g270-v2"
+//! model = "g270-v2"     # or "g270", "s135" (default: g270-v2, else any installed model)
 //! idle_timeout = 300    # seconds the daemon keeps the model loaded
 //! os = "debian"         # or "macos"
 //! shell = "bash"        # or "zsh"

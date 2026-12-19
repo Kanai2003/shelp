@@ -45,7 +45,7 @@ struct Cli {
     #[arg(value_name = "REQUEST")]
     request: Vec<String>,
 
-    /// Model: g270 (default), s135 or g270-v2.
+    /// Model: g270-v2 (default), g270 or s135.
     #[arg(long, short = 'm')]
     model: Option<String>,
     /// Target OS: debian or macos (default: this machine).
@@ -186,14 +186,16 @@ fn resolve_model(
     flag: Option<String>,
     cfg: &config::Config,
 ) -> anyhow::Result<&'static models::ModelInfo> {
-    let name = flag
+    let Some(name) = flag
         .or_else(|| {
             std::env::var("SHELP_MODEL")
                 .ok()
                 .filter(|s| !s.trim().is_empty())
         })
         .or_else(|| cfg.model.clone())
-        .unwrap_or_else(|| models::DEFAULT_MODEL.to_string());
+    else {
+        return Ok(models::default_model());
+    };
     models::lookup(&name).ok_or_else(|| {
         let keys: Vec<&str> = models::MODELS.iter().map(|m| m.key).collect();
         anyhow::anyhow!("unknown model {name:?} (available: {})", keys.join(", "))

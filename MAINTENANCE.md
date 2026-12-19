@@ -12,12 +12,13 @@ model behind it is a small fine-tuned LLM, in two variants:
 
 | Variant | Base model | Ollama tag | Files and folders | Release file |
 |---|---|---|---|---|
-| **`shelp:g270`** (default) | Gemma 3 270M (instruct) | `shelp:g270` | `shelp-g270` | `shelp-g270.gguf` |
+| **`shelp:g270-v2`** (default since 0.2.0) | Gemma 3 270M (instruct), LoRA | n/a | `models/v2/` | `shelp-g270-v2.gguf` |
+| **`shelp:g270`** (v1) | Gemma 3 270M (instruct) | `shelp:g270` | `shelp-g270` | `shelp-g270.gguf` |
 | **`shelp:s135`** (small) | SmolLM2-135M-Instruct | `shelp:s135` | `shelp-s135` | `shelp-s135.gguf` |
 
 **Big files live in GitHub releases, never in git.** The GGUFs (and their `SHA256SUMS`) are
-assets of the release `models-v1` at https://github.com/Kanai2003/shelp; the app packages
-(`.deb`, macOS tarball) are assets of `v0.1.0`. `models/download.sh` fetches and verifies
+assets of the release `models-v2` at https://github.com/Kanai2003/shelp; the app packages
+(`.deb`, macOS `.pkg` and tarball) are assets of the app release (`v0.2.0`). `models/download.sh` fetches and verifies
 the GGUFs.
 
 ---
@@ -49,7 +50,7 @@ flowchart TD
         MF --> IO
         IO --> EV["eval/eval_ollama.py<br/>→ eval/results/&lt;run&gt;/ vs baseline, v1"]
     end
-    G --> REL["GitHub release models-v1<br/>shelp-&lt;key&gt;.gguf + SHA256SUMS"]
+    G --> REL["GitHub release models-v2<br/>shelp-&lt;key&gt;.gguf + SHA256SUMS"]
     REL --> DL["models/download.sh<br/>.deb / Homebrew packaging (packaging/)"]
     DL --> APP["shelp app (app/, Rust)<br/>same prompt layout: app/src/prompt.rs"]
     PF -. byte-exact copy .-> APP
@@ -110,7 +111,7 @@ SHELP/
 │       ├── test2-resources/      the untrained baseline
 │       └── v1/                   v1 release: COMPARISON.md, local_tests.md, per-split runs
 └── models/                       THE MODELS (details: models/README.md)
-    ├── download.sh               fetch + verify GGUFs from the models-v1 release
+    ├── download.sh               fetch + verify GGUFs from the models-v2 release
     ├── shelp-g270/               README.md (model card), Modelfile, Modelfile.mac (committed)
     │                             + shelp-g270.gguf (⚙ not in git, release asset)
     └── shelp-s135/               same

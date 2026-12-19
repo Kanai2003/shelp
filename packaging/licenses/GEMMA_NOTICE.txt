@@ -1,5 +1,5 @@
-NOTICE -- shelp-g270 model
-==========================
+NOTICE -- shelp-g270-v2 model
+=============================
 
 Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms
 
@@ -9,18 +9,18 @@ gemma.ai/resources/terms". Both addresses point to the same terms.)
 
 MODIFICATION NOTICE
 -------------------
-shelp-g270 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors (full fine-tune on the shelp shell-command dataset, converted to GGUF Q8_0)
+shelp-g270-v2 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors (LoRA fine-tune on shelp-dataset-v2, merged into the weights, converted to GGUF Q8_0)
 
-The file shelp-g270.gguf is a modified file: its weights differ from the
+The file shelp-g270-v2.gguf is a modified file: its weights differ from the
 original google/gemma-3-270m-it weights.
 
 USE RESTRICTIONS
 ----------------
-Use of shelp-g270 is subject to the use restrictions in Section 3.2 of the
+Use of shelp-g270-v2 is subject to the use restrictions in Section 3.2 of the
 Gemma Terms of Use, including the Gemma Prohibited Use Policy
 (https://ai.google.dev/gemma/prohibited_use_policy). These restrictions are an
-enforceable condition of using and redistributing shelp-g270, and anyone you
-redistribute shelp-g270 to must receive this notice, a copy of the Gemma Terms
+enforceable condition of using and redistributing shelp-g270-v2, and anyone you
+redistribute shelp-g270-v2 to must receive this notice, a copy of the Gemma Terms
 of Use (GEMMA_TERMS_OF_USE.txt) and the Prohibited Use Policy
 (GEMMA_PROHIBITED_USE_POLICY.txt).
 

@@ -45,8 +45,9 @@ What the rows mean:
   almost nothing they never saw (4-6%).
 - **v2 generalises a little better and paraphrases worse.** On unseen task families g270-v2
   more than doubles v1's rate (9.8% vs 4.2%, on a harder, larger split), and it fixes 85% of
-  the regression probes. Paraphrase and safety accuracy are lower than v1's, so v2 stays
-  **experimental**: g270 v1 remains the default.
+  the regression probes. Paraphrase and safety accuracy are lower than v1's. Since 0.2.0
+  g270-v2 is the **default** model (better on new tasks, where v1 was weakest); the app's guard
+  raises risky `safe` answers to `confirm`, and `--model g270` still selects v1.
 - In the app, common requests are answered from a verified lookup table before any model
   runs, so the model-only numbers above understate what users see for everyday requests.
 
@@ -62,7 +63,7 @@ What the rows mean:
 | Hardware | Kaggle GPU | Kaggle GPU | **Kaggle T4 x2** |
 | Prompt | v1 (system prompt) | v1 (system prompt) | v2 (no system prompt; the app picks it per model) |
 | Notebook | [shelp_g270_train.ipynb](../training/notebooks/shelp_g270_train.ipynb) | [shelp_s135_train.ipynb](../training/notebooks/shelp_s135_train.ipynb) | [shelp_g270_lora_v2.ipynb](../training/notebooks/v2/shelp_g270_lora_v2.ipynb) |
-| Released | `models-v1` release, `.deb` packages | `models-v1` release, `.deb` packages | not yet |
+| Released | `models-v2` release (optional) | `models-v2` release, `.deb` package | `models-v2` release, `.deb` package, macOS `.pkg`: **default since 0.2.0** |
 
 ## Test splits
 

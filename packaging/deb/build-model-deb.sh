@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build a model .deb (Architecture: all).
 #
-#   packaging/deb/build-model-deb.sh --model g270|s135 --gguf <path> \
-#       [--version 0.1.0] [--revision 1] [--out dist] [--compress xz|gzip|none]
+#   packaging/deb/build-model-deb.sh --model g270-v2|g270|s135 --gguf <path> \
+#       [--version <app/Cargo.toml version>] [--revision 1] [--out dist] [--compress xz|gzip|none]
 #
 # Output: <out>/shelp-model-<model>_all.deb  (stable release asset name)
 # The gguf is installed as /usr/share/shelp/models/shelp-<model>.gguf.
@@ -16,7 +16,7 @@ LICENSES="$REPO/packaging/licenses"
 
 MODEL=""
 GGUF=""
-VERSION="0.1.0"
+VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/app/Cargo.toml" | head -n1)"
 REVISION="1"
 OUT="$REPO/dist"
 COMPRESS="xz"
@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$MODEL" in g270|s135) ;; *) die "--model must be g270 or s135" ;; esac
+case "$MODEL" in g270-v2|g270|s135) ;; *) die "--model must be g270-v2, g270 or s135" ;; esac
 [ -n "$GGUF" ] && [ -f "$GGUF" ] || die "--gguf file not found: ${GGUF:-<unset>}"
 [ "$(head -c4 "$GGUF")" = "GGUF" ] || die "$GGUF is not a GGUF file"
 case "$COMPRESS" in xz|gzip|none) ;; *) die "--compress must be xz, gzip or none" ;; esac
@@ -64,24 +64,38 @@ SHA="$(sha256sum "$GGUF" | cut -d' ' -f1)"
 
 indent() { sed -e 's/^[[:space:]]*$/./' -e 's/^/ /' "$1"; }
 
-if [ "$MODEL" = g270 ]; then
-  SHORT="Gemma 3 270M fine-tune, default model for shelp (preview)"
+if [ "$MODEL" = g270-v2 ] || [ "$MODEL" = g270 ]; then
   BASE="google/gemma-3-270m-it (Gemma 3, 270M parameters)"
-  MODNOTE="shelp-g270 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors (full fine-tune on the shelp shell-command dataset, converted to GGUF Q8_0)"
-  LONG=" This package contains shelp-g270, the default model used by shelp: a
- fine-tuned derivative of Google's gemma-3-270m-it, quantized to GGUF Q8_0.
- It is a preview (v1) model.
+  if [ "$MODEL" = g270-v2 ]; then
+    SHORT="Gemma 3 270M LoRA fine-tune (v2), default model for shelp (preview)"
+    MODNOTE="shelp-g270-v2 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors (LoRA fine-tune on shelp-dataset-v2, merged into the weights, converted to GGUF Q8_0)"
+    LONG=" This package contains shelp-g270-v2, the default model used by shelp: a
+ LoRA fine-tune of Google's gemma-3-270m-it, quantized to GGUF Q8_0.
+ It is a preview (v2) model."
+  else
+    SHORT="Gemma 3 270M fine-tune (v1), optional model for shelp (preview)"
+    MODNOTE="shelp-g270 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors (full fine-tune on the shelp shell-command dataset, converted to GGUF Q8_0)"
+    LONG=" This package contains shelp-g270, the v1 Gemma model for shelp
+ ('shelp --model g270'): a fine-tuned derivative of Google's gemma-3-270m-it,
+ quantized to GGUF Q8_0. It is a preview (v1) model."
+  fi
+  LONG="$LONG
  .
  Gemma is provided under and subject to the Gemma Terms of Use found at
  ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy;
  see /usr/share/doc/$PKG/copyright."
-  install -m 0644 "$LICENSES/GEMMA_NOTICE.txt" "$DOC/NOTICE"
+  # GEMMA_NOTICE.txt is written for shelp-g270-v2 (the default model); adapt the
+  # model name and the modification note for other Gemma models.
+  sed -e "s/shelp-g270-v2/shelp-$MODEL/g" \
+      -e "s|^shelp-$MODEL is a fine-tuned derivative of .*|$MODNOTE|" \
+      "$LICENSES/GEMMA_NOTICE.txt" > "$DOC/NOTICE"
+  chmod 0644 "$DOC/NOTICE"
   {
   cat <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: shelp-g270
+Upstream-Name: shelp-$MODEL
 Upstream-Contact: https://github.com/Kanai2003/shelp/issues
-Source: https://github.com/Kanai2003/shelp/releases/tag/models-v1
+Source: https://github.com/Kanai2003/shelp/releases/tag/models-v2
 Disclaimer: $MODNOTE.
  .
  Gemma is provided under and subject to the Gemma Terms of Use found at
@@ -92,14 +106,14 @@ Disclaimer: $MODNOTE.
  below), which apply to every recipient and must be passed on to anyone this
  model is redistributed to. See also /usr/share/doc/$PKG/NOTICE.
 
-Files: usr/share/shelp/models/shelp-g270.gguf
+Files: usr/share/shelp/models/shelp-$MODEL.gguf
 Copyright: Google LLC (Gemma 3 base model weights)
            2026 The shelp authors (fine-tuning modifications)
 License: Gemma-Terms-of-Use
 Comment: Base model: https://huggingface.co/google/gemma-3-270m-it
  sha256 of the shipped file: $SHA
 
-Files: usr/share/doc/shelp-model-g270/*
+Files: usr/share/doc/shelp-model-$MODEL/*
 Copyright: 2026 The shelp authors
 License: MIT or Apache-2.0
 
@@ -159,7 +173,7 @@ EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: shelp-s135
 Upstream-Contact: https://github.com/Kanai2003/shelp/issues
-Source: https://github.com/Kanai2003/shelp/releases/tag/models-v1
+Source: https://github.com/Kanai2003/shelp/releases/tag/models-v2
 Disclaimer: $MODNOTE.
 
 Files: usr/share/shelp/models/shelp-s135.gguf
@@ -222,7 +236,7 @@ DATE="$(date -R -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}")"
 cat > "$WORK/changelog" <<EOF
 $PKG ($DEBVER) unstable; urgency=medium
 
-  * Package the models-v1 shelp-$MODEL.gguf (preview).
+  * Package shelp-$MODEL.gguf (preview).
 
  -- shelp maintainers <Kanai2003@users.noreply.github.com>  $DATE
 EOF

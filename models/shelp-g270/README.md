@@ -30,7 +30,7 @@ It knows two targets only: **macOS with zsh** and **Debian/Ubuntu with bash**.
 
 | | |
 |---|---|
-| Release file | `shelp-g270.gguf` (GitHub release `models-v1`) |
+| Release file | `shelp-g270.gguf` (GitHub release `models-v2`) |
 | Size | 291,545,280 bytes |
 | SHA-256 | `a59c757baed03253872a34f4a840e381da97bd40dd941c2fd0a8dd31c97675b2` |
 | Quantization | Q8_0 |

@@ -6,7 +6,7 @@
 #                                [--sign "Developer ID Installer: ..."] [--dry-run] [--stage-dir DIR]
 #
 #   --binary PATH     the compiled arm64 `shelp` binary (required)
-#   --model-dir DIR   directory holding shelp-g270.gguf, e.g. dist/models from
+#   --model-dir DIR   directory holding shelp-g270-v2.gguf, e.g. dist/models from
 #                     packaging/stage-models.sh (required). If DIR/SHA256SUMS exists, the model
 #                     is checked against it.
 #   --version V       package version, default: version from app/Cargo.toml
@@ -21,7 +21,7 @@
 #
 # Payload (installed relative to /):
 #   usr/local/bin/shelp
-#   usr/local/share/shelp/models/shelp-g270.gguf    (shelp finds it via <exe>/../share/shelp/models)
+#   usr/local/share/shelp/models/shelp-g270-v2.gguf    (shelp finds it via <exe>/../share/shelp/models)
 #   usr/local/share/shelp/uninstall.sh              (copy of packaging/macos/uninstall.sh)
 #   usr/local/share/doc/shelp/{README.md, LICENSE-MIT, LICENSE-APACHE, GEMMA_NOTICE.txt, GEMMA_TERMS_OF_USE.txt,
 #       GEMMA_PROHIBITED_USE_POLICY.txt, LLAMA_CPP_LICENSE.txt, THIRD_PARTY_LICENSES.md}
@@ -61,7 +61,7 @@ if [ "$DRY" = 0 ]; then
 fi
 
 [ -f "$BINARY" ] || die "binary not found: $BINARY"
-MODEL="$MODEL_DIR/shelp-g270.gguf"
+MODEL="$MODEL_DIR/shelp-g270-v2.gguf"
 [ -f "$MODEL" ] || die "model not found: $MODEL (run packaging/stage-models.sh)"
 if [ -z "$VERSION" ]; then
   VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$ROOT/app/Cargo.toml" | head -n1)"
@@ -75,9 +75,9 @@ sha256() {
 }
 
 if [ -f "$MODEL_DIR/SHA256SUMS" ]; then
-  want="$(awk '{f=$2; sub(/^\*/, "", f); if (f == "shelp-g270.gguf") {print $1; exit}}' "$MODEL_DIR/SHA256SUMS")"
+  want="$(awk '{f=$2; sub(/^\*/, "", f); if (f == "shelp-g270-v2.gguf") {print $1; exit}}' "$MODEL_DIR/SHA256SUMS")"
   if [ -n "$want" ]; then
-    [ "$(sha256 "$MODEL")" = "$want" ] || die "shelp-g270.gguf does not match $MODEL_DIR/SHA256SUMS"
+    [ "$(sha256 "$MODEL")" = "$want" ] || die "shelp-g270-v2.gguf does not match $MODEL_DIR/SHA256SUMS"
     echo "model sha256 ok ($want)"
   fi
 fi
@@ -104,7 +104,7 @@ fi
 P="$W/payload"
 mkdir -p "$P/usr/local/bin" "$P/usr/local/share/shelp/models" "$P/usr/local/share/doc/shelp"
 install -m 0755 "$BINARY" "$P/usr/local/bin/shelp"
-install -m 0644 "$MODEL" "$P/usr/local/share/shelp/models/shelp-g270.gguf"
+install -m 0644 "$MODEL" "$P/usr/local/share/shelp/models/shelp-g270-v2.gguf"
 install -m 0755 "$UNINSTALL" "$P/usr/local/share/shelp/uninstall.sh"
 D="$P/usr/local/share/doc/shelp"
 install -m 0644 "$README" "$D/README.md"
@@ -128,7 +128,7 @@ explanation. A small fine-tuned model runs entirely on this Mac; nothing is sent
 <p>This installs:</p>
 <ul>
 <li><code>/usr/local/bin/shelp</code></li>
-<li>the default model <code>/usr/local/share/shelp/models/shelp-g270.gguf</code> (about 280 MB)</li>
+<li>the default model <code>/usr/local/share/shelp/models/shelp-g270-v2.gguf</code> (about 280 MB)</li>
 <li>documentation and licenses in <code>/usr/local/share/doc/shelp</code></li>
 </ul>
 <p>shelp $VERSION and its v1 models are a <b>preview</b>: always read a command before you run it.
@@ -149,7 +149,7 @@ cat > "$R/readme.html" <<'EOF'
 <h3>Optional smaller model (s135)</h3>
 <pre>mkdir -p ~/.local/share/shelp/models
 curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-  https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-s135.gguf
+  https://github.com/Kanai2003/shelp/releases/download/models-v2/shelp-s135.gguf
 shelp --model s135 what is my ip address</pre>
 <h3>Uninstall</h3>
 <pre>sudo /usr/local/share/shelp/uninstall.sh</pre>
@@ -162,7 +162,7 @@ EOF
   printf '\n\n'
   cat "$LICENSE_APACHE"
   printf '\n\n====================================================================\n'
-  printf 'The bundled model shelp-g270.gguf\n'
+  printf 'The bundled model shelp-g270-v2.gguf\n'
   printf '====================================================================\n\n'
   cat "$GEMMA_NOTICE"
   printf '\nThe full Gemma Terms of Use and Gemma Prohibited Use Policy are installed in\n'

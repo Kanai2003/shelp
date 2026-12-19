@@ -4,7 +4,7 @@
 #   packaging/deb/test-debs.sh [--dir dist] [--require shelp_amd64.deb,...] [deb...]
 #
 # With no deb arguments, checks every known asset present in --dir:
-#   shelp_amd64.deb shelp_arm64.deb shelp-model-g270_all.deb shelp-model-s135_all.deb
+#   shelp_amd64.deb shelp_arm64.deb shelp-model-g270-v2_all.deb shelp-model-g270_all.deb shelp-model-s135_all.deb
 # --require makes listed assets mandatory (missing = failure).
 # Runs lintian too when it is installed (errors fail the test, warnings are shown).
 set -euo pipefail
@@ -29,7 +29,7 @@ bad()  { echo "  FAIL $*"; FAIL=1; }
 check() { local msg="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$msg"; else bad "$msg"; fi; }
 
 if [ ${#DEBS[@]} -eq 0 ]; then
-  for n in shelp_amd64.deb shelp_arm64.deb shelp-model-g270_all.deb shelp-model-s135_all.deb; do
+  for n in shelp_amd64.deb shelp_arm64.deb shelp-model-g270-v2_all.deb shelp-model-g270_all.deb shelp-model-s135_all.deb; do
     [ -f "$DIR/$n" ] && DEBS+=("$DIR/$n")
   done
 fi
@@ -83,7 +83,7 @@ for deb in "${DEBS[@]}"; do
       want="X86-64"; [ "$arch" = arm64 ] && want="AArch64"
       check "ELF machine matches $arch" bash -c "readelf -h '$bin' | grep -q 'Machine:.*$want'"
       check "binary stripped (no .symtab)" bash -c "! readelf -S '$bin' | grep -q '\.symtab'"
-      check "Depends on a model package" grep -qF 'shelp-model-g270 | shelp-model-s135' <<<"$(field "$deb" Depends)"
+      check "Depends on a model package" grep -qF 'shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135' <<<"$(field "$deb" Depends)"
       check "Depends on libc6" grep -q 'libc6' <<<"$(field "$deb" Depends)"
       check "man page shelp.1.gz valid" gzip -t "$root/usr/share/man/man1/shelp.1.gz"
       check "copyright covers llama.cpp/ggml" grep -q 'The ggml authors' "$doc/copyright"
@@ -103,9 +103,10 @@ for deb in "${DEBS[@]}"; do
         check "gguf sha256 matches dist/models/SHA256SUMS" test \
           "$(sha256sum "$gguf" | cut -d' ' -f1)" = "$(awk -v n="shelp-$m.gguf" '$2==n{print $1}' "$REPO/dist/models/SHA256SUMS")"
       fi
-      if [ "$m" = g270 ]; then
+      if [ "$m" = g270 ] || [ "$m" = g270-v2 ]; then
         check "NOTICE has exact Gemma notice" grep -qF 'Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms' "$doc/NOTICE"
-        check "NOTICE has modification notice" grep -qF 'shelp-g270 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors' "$doc/NOTICE"
+        check "NOTICE has modification notice" grep -qF "shelp-$m is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors" "$doc/NOTICE"
+        check "NOTICE names only shelp-$m" bash -c "! grep -oE 'shelp-g270[-a-z0-9]*' '$doc/NOTICE' | grep -vqx 'shelp-$m'"
         check "copyright carries Gemma Terms of Use text" grep -q 'Section 3: DISTRIBUTION AND RESTRICTIONS' "$doc/copyright"
         check "copyright carries Prohibited Use Policy" grep -q 'You may not use nor allow others to use Gemma or Model Derivatives' "$doc/copyright"
         check "Gemma terms text is not a TODO placeholder" bash -c "! grep -q 'TODO' '$doc/copyright'"

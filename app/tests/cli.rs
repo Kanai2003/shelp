@@ -72,11 +72,12 @@ fn version() {
 }
 
 #[test]
-fn models_lists_both() {
+fn models_lists_all() {
     let o = shelp("models", &["models"]);
     assert!(o.status.success());
     let out = stdout(&o);
-    assert!(out.contains("g270  shelp:g270 (default)"), "{out}");
+    assert!(out.contains("shelp:g270-v2 (default)"), "{out}");
+    assert!(out.contains("g270  shelp:g270"), "{out}");
     assert!(out.contains("s135  shelp:s135"), "{out}");
     assert!(out.contains("google/gemma-3-270m-it"));
     assert!(out.contains("Apache-2.0"));

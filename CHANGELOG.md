@@ -5,10 +5,12 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19 (preview)
+
 ### App
-- Experimental model `shelp:g270-v2` (LoRA on Gemma 3 270M, trained on shelp-dataset-v2):
-  `--model g270-v2` or `model = "g270-v2"`. It uses the v2 prompt (no system prompt), chosen
-  automatically. Its GGUF is not in a release yet.
+- New default model `shelp:g270-v2` (LoRA on Gemma 3 270M, trained on shelp-dataset-v2). It
+  uses the v2 prompt (no system prompt), chosen automatically. `--model g270` / `s135` still
+  work. With no model chosen and g270-v2 not installed, shelp uses whichever model is.
 - Built-in table of verified commands answers common requests without loading the model
   (`--no-lookup` or `lookup = false` to always ask the model).
 - Model answers are checked before they are shown (program on `PATH`, shell syntax, known
@@ -23,6 +25,12 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
   task, family-level test split. Generated data stays out of git.
 - v2 LoRA training notebooks (`training/notebooks/v2/`) and Kaggle version-run guide.
 - Eval: execution-based equivalence scoring (`eval/equivalence.py`, `eval/eval_v2.py`).
+
+### Packaging
+- Release packages: `shelp-model-g270-v2_all.deb` (default; `shelp` Depends on
+  `shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135`) and `shelp-model-s135_all.deb`.
+  The macOS `.pkg` and Homebrew bundle g270-v2. Model files come from the `models-v2` release.
+- The Gemma notice, Terms of Use and Prohibited Use Policy ship with the g270-v2 model.
 
 ### Project
 - Dual license MIT OR Apache-2.0 everywhere (`LICENSE-MIT`, `LICENSE-APACHE`, Cargo.toml,

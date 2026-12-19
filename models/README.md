@@ -2,8 +2,10 @@
 
 The trained shelp models: their Ollama Modelfiles, model cards and a download script. The
 model files themselves (GGUF, about 150–300 MB each) are **not in git**: they are assets of
-the GitHub release [`models-v1`](https://github.com/Kanai2003/shelp/releases/tag/models-v1),
-together with a `SHA256SUMS` file.
+the GitHub release [`models-v2`](https://github.com/Kanai2003/shelp/releases/tag/models-v2)
+(`shelp-g270-v2.gguf`, the default since 0.2.0, plus the v1 `shelp-g270.gguf` and
+`shelp-s135.gguf`), together with a `SHA256SUMS` file. The v2 model has no Ollama Modelfile
+here; the app runs it directly.
 
 | Model | Base | File (release asset) | Size | Card |
 |---|---|---|---|---|
@@ -78,13 +80,13 @@ git and can be deleted once nothing uses the old path.
 
 ```sh
 cd models
-sha256sum shelp-g270/shelp-g270.gguf shelp-s135/shelp-s135.gguf | sed 's|  .*/|  |' > SHA256SUMS
-# upload shelp-g270.gguf, shelp-s135.gguf and SHA256SUMS as assets of the models-v1 release
+# easiest: packaging/stage-models.sh (+ --only g270), then upload dist/models/* (see the top-level README)
+# upload shelp-g270-v2.gguf, shelp-g270.gguf, shelp-s135.gguf and SHA256SUMS as assets of the models-v2 release
 ```
 
-The asset names must stay `shelp-g270.gguf` / `shelp-s135.gguf`: the app, the `.deb` and
-Homebrew packaging and `download.sh` all use them. A retrained model goes in a new release
-(`models-v2`) and a new `download.sh` default.
+The asset names must stay `shelp-g270-v2.gguf` / `shelp-g270.gguf` / `shelp-s135.gguf`: the
+app, the `.deb` and Homebrew packaging and `download.sh` all use them. A retrained model goes
+in a new release (`models-v3`).
 
 v1 SHA-256:
 

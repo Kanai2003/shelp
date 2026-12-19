@@ -16,15 +16,15 @@
 # Environment:
 #   SHELP_BASE_URL  releases base URL (default https://github.com/Kanai2003/shelp/releases);
 #                   assets are fetched from $SHELP_BASE_URL/latest/download/<name>,
-#                   $SHELP_BASE_URL/download/v<version>/<name> and $SHELP_BASE_URL/download/models-v1/<name>
+#                   $SHELP_BASE_URL/download/v<version>/<name> and $SHELP_BASE_URL/download/models-v2/<name>
 #   SHELP_PREFIX    install prefix for the non-packaged installs (default ~/.local)
 #   SHELP_NO_BREW=1 on macOS, do not use Homebrew even if it is installed
 #   SHELP_NO_APT=1  on Linux, do not use apt (use the user-local install from the .deb files)
 #
 # What it does:
-#   Debian/Ubuntu (apt), amd64/arm64: downloads shelp_<arch>.deb + shelp-model-g270_all.deb
+#   Debian/Ubuntu (apt), amd64/arm64: downloads shelp_<arch>.deb + shelp-model-g270-v2_all.deb
 #     (+ shelp-model-s135_all.deb) and SHA256SUMS, checks them, runs
-#     `sudo apt install ./shelp_<arch>.deb ./shelp-model-g270_all.deb`.
+#     `sudo apt install ./shelp_<arch>.deb ./shelp-model-g270-v2_all.deb`.
 #   Other Linux amd64/arm64: unpacks the same .deb files with dpkg-deb into ~/.local.
 #   macOS Apple Silicon: `brew tap kanai2003/tap && brew install shelp` if brew exists, else
 #     the tarball + model from the release into ~/.local.
@@ -68,7 +68,7 @@ else
   VERSION="${VERSION#v}"
   REL_URL="$BASE_URL/download/v$VERSION"
 fi
-MODELS_URL="$BASE_URL/download/models-v1"
+MODELS_URL="$BASE_URL/download/models-v2"
 
 cleanup() { [ -n "$TMP" ] && [ -d "$TMP" ] && rm -rf "$TMP"; return 0; }
 trap cleanup EXIT
@@ -150,7 +150,7 @@ if [ "$(id -u)" != 0 ]; then SUDO="sudo"; fi
 # ---------- installers ----------
 
 install_apt() {
-  _debs="shelp_${ARCH}.deb shelp-model-g270_all.deb"
+  _debs="shelp_${ARCH}.deb shelp-model-g270-v2_all.deb"
   [ "$WITH_S135" = 1 ] && _debs="$_debs shelp-model-s135_all.deb"
   mktmp
   download "$REL_URL/SHA256SUMS" "$TMP/SHA256SUMS"
@@ -181,9 +181,9 @@ install_apt() {
 # Unpack the .deb files into $PREFIX (no root needed).
 install_deb_local() {
   have dpkg-deb || die "this Linux has neither apt nor dpkg-deb; not supported by the installer yet.
-  Download shelp_${ARCH}.deb and shelp-model-g270_all.deb from $BASE_URL
-  and unpack them by hand (bin/shelp and share/shelp/models/shelp-g270.gguf)."
-  _debs="shelp_${ARCH}.deb shelp-model-g270_all.deb"
+  Download shelp_${ARCH}.deb and shelp-model-g270-v2_all.deb from $BASE_URL
+  and unpack them by hand (bin/shelp and share/shelp/models/shelp-g270-v2.gguf)."
+  _debs="shelp_${ARCH}.deb shelp-model-g270-v2_all.deb"
   [ "$WITH_S135" = 1 ] && _debs="$_debs shelp-model-s135_all.deb"
   mktmp
   download "$REL_URL/SHA256SUMS" "$TMP/SHA256SUMS"
@@ -208,7 +208,7 @@ install_deb_local() {
   info "installed $PREFIX/bin/shelp"
 }
 
-# fetch_model NAME: download NAME from models-v1 into $PREFIX/share/shelp/models (skip if current).
+# fetch_model NAME: download NAME from models-v2 into $PREFIX/share/shelp/models (skip if current).
 fetch_model() {
   _dir="$PREFIX/share/shelp/models"
   if [ "$DRY" = 1 ]; then
@@ -261,7 +261,7 @@ install_macos_tarball() {
     if have xattr; then xattr -d com.apple.quarantine "$PREFIX/bin/shelp" 2>/dev/null || true; fi
     info "installed $PREFIX/bin/shelp"
   fi
-  fetch_model shelp-g270.gguf
+  fetch_model shelp-g270-v2.gguf
   [ "$WITH_S135" = 1 ] && fetch_model shelp-s135.gguf
   return 0
 }

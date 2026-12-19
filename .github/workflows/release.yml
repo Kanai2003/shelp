@@ -1,8 +1,9 @@
 name: Release
 
 # Builds, tests and publishes a shelp release.
-#   git tag v0.1.0 && git push origin v0.1.0      (or run this workflow by hand with a tag)
-# The model files come from the one-time `models-v1` release (see README, "Maintainers").
+#   git tag v0.2.0 && git push origin v0.2.0      (or run this workflow by hand with a tag)
+# The model files come from the `models-v2` release (see README, "Maintainers"):
+# shelp-g270-v2.gguf (default), shelp-s135.gguf and SHA256SUMS.
 
 on:
   push:
@@ -151,14 +152,14 @@ jobs:
           ls -l dist
           tar -tzf dist/shelp-macos-arm64.tar.gz
 
-      - name: Download the g270 model (release models-v1)
+      - name: Download the default model g270-v2 (release models-v2)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          packaging/stage-models.sh --only g270 --download
+          packaging/stage-models.sh --only g270-v2 --download
           ls -l dist/models
 
-      - name: Build installer package (.pkg, g270 bundled, unsigned)
+      - name: Build installer package (.pkg, g270-v2 bundled, unsigned)
         run: |
           packaging/macos/build-pkg.sh --binary app/target/release/shelp --model-dir dist/models \
             --version "${TAG#v}" --out dist
@@ -184,7 +185,7 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      - name: Download model files (release models-v1)
+      - name: Download model files (release models-v2)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -194,8 +195,9 @@ jobs:
 
       - name: Build model .debs
         run: |
-          for key in g270 s135; do
-            packaging/deb/build-model-deb.sh --model "$key" --gguf "dist/models/shelp-$key.gguf" --out dist
+          for key in g270-v2 s135; do
+            packaging/deb/build-model-deb.sh --model "$key" --gguf "dist/models/shelp-$key.gguf" \
+              --version "${TAG#v}" --out dist
           done
           ls -l dist
 
@@ -244,18 +246,18 @@ jobs:
         run: |
           ls -l dist
           packaging/deb/test-debs.sh --dir dist \
-            --require "shelp_${{ matrix.arch }}.deb,shelp-model-g270_all.deb,shelp-model-s135_all.deb"
+            --require "shelp_${{ matrix.arch }}.deb,shelp-model-g270-v2_all.deb,shelp-model-s135_all.deb"
 
       - name: Install shelp + default model
         run: |
           sudo apt-get update
-          sudo apt-get install -y "./dist/shelp_${{ matrix.arch }}.deb" ./dist/shelp-model-g270_all.deb
+          sudo apt-get install -y "./dist/shelp_${{ matrix.arch }}.deb" ./dist/shelp-model-g270-v2_all.deb
           command -v shelp
           shelp --version || true
           shelp models
           test -f /usr/share/man/man1/shelp.1.gz || { echo "::error::man page not installed"; exit 1; }
 
-      - name: Ask (default model g270)
+      - name: Ask (default model g270-v2)
         run: |
           set +e
           out="$(shelp what is my ip address)"; rc=$?
@@ -304,9 +306,9 @@ jobs:
 
       - name: Uninstall
         run: |
-          sudo apt-get remove -y shelp shelp-model-g270 shelp-model-s135
+          sudo apt-get remove -y shelp shelp-model-g270-v2 shelp-model-s135
           if command -v shelp; then echo "::error::shelp still installed"; exit 1; fi
-          if [ -e /usr/share/shelp/models/shelp-g270.gguf ]; then echo "::error::model file left behind"; exit 1; fi
+          if [ -e /usr/share/shelp/models/shelp-g270-v2.gguf ]; then echo "::error::model file left behind"; exit 1; fi
 
   e2e-macos:
     name: End-to-end macOS arm64
@@ -338,10 +340,10 @@ jobs:
           echo "SHELP_MODEL_DIR=$PWD/dist/models" >> "$GITHUB_ENV"
           "$PWD/$bin" --version || true
 
-      - name: Ask (g270 and s135)
+      - name: Ask (g270-v2 and s135)
         run: |
           "$SHELP_BIN" models
-          for model in g270 s135; do
+          for model in g270-v2 s135; do
             set +e
             out="$("$SHELP_BIN" --model "$model" --json what is my ip address)"; rc=$?
             set -e
@@ -361,9 +363,9 @@ jobs:
         run: |
           sudo installer -pkg dist/shelp-macos-arm64.pkg -target /
           pkgutil --pkg-info io.github.kanai2003.shelp
-          ls -l /usr/local/bin/shelp /usr/local/share/shelp/models/shelp-g270.gguf
+          ls -l /usr/local/bin/shelp /usr/local/share/shelp/models/shelp-g270-v2.gguf
 
-      - name: Ask with the installed .pkg (bundled g270)
+      - name: Ask with the installed .pkg (bundled g270-v2)
         # env -u: use only the model the .pkg installed, not dist/models from the tarball test.
         run: |
           set +e
@@ -420,7 +422,7 @@ jobs:
         run: |
           cp packaging/install.sh dist/install.sh
           cd dist
-          files=(shelp_amd64.deb shelp_arm64.deb shelp-model-g270_all.deb shelp-model-s135_all.deb
+          files=(shelp_amd64.deb shelp_arm64.deb shelp-model-g270-v2_all.deb shelp-model-s135_all.deb
                  shelp-macos-arm64.pkg shelp-macos-arm64.tar.gz install.sh)
           for f in "${files[@]}"; do
             [ -f "$f" ] || { echo "::error::missing asset $f"; exit 1; }
@@ -453,15 +455,15 @@ jobs:
           echo "title=$title" >> "$GITHUB_OUTPUT"
           {
             case "$version" in
-              0.*) echo "> **$version is a preview.** The v1 models get about 45% of held-out requests exactly right. Always read the command before you run it." ; echo ;;
+              0.*) echo "> **$version is a preview.** The default model (shelp:g270-v2) is small and makes mistakes, especially on tasks it has never seen. Always read the command before you run it. Accuracy: docs/EVALUATION.md." ; echo ;;
             esac
             cat <<'EOF'
           ## Install
 
-          **Debian 12+ / Ubuntu 22.04+ (amd64, arm64).** Download `shelp_amd64.deb` (or `shelp_arm64.deb`) and `shelp-model-g270_all.deb` below, then install both in one command (apt cannot resolve shelp's dependency on the model package from a separate file):
+          **Debian 12+ / Ubuntu 22.04+ (amd64, arm64).** Download `shelp_amd64.deb` (or `shelp_arm64.deb`) and `shelp-model-g270-v2_all.deb` below, then install both in one command (apt cannot resolve shelp's dependency on the model package from a separate file):
 
           ```sh
-          sudo apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb
+          sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb
           ```
 
           **macOS 13+ (Apple Silicon).** Download `shelp-macos-arm64.pkg` (model included) and double-click it. It is not signed yet: the first time, macOS blocks it; open System Settings > Privacy & Security and click "Open Anyway". Or from a terminal:
@@ -472,7 +474,7 @@ jobs:
 
           Also available: Homebrew (`brew tap kanai2003/tap && brew install shelp`), and `install.sh` (`curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model. `shelp-macos-arm64.tar.gz` is the binary without a model, used by Homebrew.
 
-          Model weights: `shelp-model-g270` (and the model in the .pkg) is a modified derivative of Gemma 3 270M. Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy. `shelp-model-s135` is derived from SmolLM2-135M-Instruct (Apache-2.0).
+          Model weights: `shelp-model-g270-v2` (and the model in the .pkg) is a modified derivative of Gemma 3 270M. Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy. `shelp-model-s135` is derived from SmolLM2-135M-Instruct (Apache-2.0).
 
           Verify downloads with `sha256sum -c SHA256SUMS --ignore-missing` (macOS: `shasum -a 256 -c SHA256SUMS --ignore-missing`).
           EOF
@@ -485,7 +487,7 @@ jobs:
           PRERELEASE: ${{ steps.meta.outputs.prerelease }}
           TITLE: ${{ steps.meta.outputs.title }}
         run: |
-          assets=(dist/shelp_amd64.deb dist/shelp_arm64.deb dist/shelp-model-g270_all.deb
+          assets=(dist/shelp_amd64.deb dist/shelp_arm64.deb dist/shelp-model-g270-v2_all.deb
                   dist/shelp-model-s135_all.deb dist/shelp-macos-arm64.pkg dist/shelp-macos-arm64.tar.gz
                   dist/install.sh dist/SHA256SUMS)
           flags=()

@@ -14,7 +14,7 @@
 #   shelp-<version>-macos-<arch>/share/doc/shelp/README.md, LICENSE-MIT, LICENSE-APACHE,
 #       THIRD_PARTY_LICENSES.md (if app/THIRD_PARTY_LICENSES.md exists), LLAMA_CPP_LICENSE.txt,
 #       GEMMA_NOTICE.txt (if present; the formula/installer add the Gemma model next to it)
-# No model is inside: Homebrew fetches shelp-g270.gguf as a resource, install.sh downloads it.
+# No model is inside: Homebrew fetches shelp-g270-v2.gguf as a resource, install.sh downloads it.
 # The last line of stdout is "<sha256>  <tarball path>". Exit codes: 0 ok, 1 error, 2 usage.
 # Runs on macOS (bsdtar) and Linux (GNU tar).
 set -euo pipefail

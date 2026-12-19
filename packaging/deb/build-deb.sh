@@ -2,7 +2,7 @@
 # Build the `shelp` binary .deb (CLI + daemon, no model).
 #
 #   packaging/deb/build-deb.sh --binary app/target/release/shelp --arch amd64 \
-#       [--version 0.1.0] [--revision 1] [--out dist]
+#       [--version <app/Cargo.toml version>] [--revision 1] [--out dist]
 #
 # Output: <out>/shelp_<arch>.deb  (stable release asset name, see app/DESIGN.md)
 # Needs: dpkg-deb, gzip, readelf (binutils). Uses dpkg-shlibdeps when it can
@@ -11,11 +11,10 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-LICENSES="$REPO/packaging/licenses"
 
 BINARY=""
 ARCH=""
-VERSION="0.1.0"
+VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/app/Cargo.toml" | head -n1)"
 REVISION="1"
 OUT="$REPO/dist"
 
@@ -113,7 +112,7 @@ else
   SHLIBS="$(shlibs_fallback "$ROOT/usr/bin/shelp")"
   echo "build-deb: shlibs (readelf fallback): $SHLIBS"
 fi
-DEPENDS="${SHLIBS:+$SHLIBS, }shelp-model-g270 | shelp-model-s135"
+DEPENDS="${SHLIBS:+$SHLIBS, }shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135"
 
 # --- docs ------------------------------------------------------------------
 TPL="third-party crate licenses are not included in this build"
@@ -145,7 +144,7 @@ Comment: The shelp binary statically links llama.cpp/ggml (vendored by the
  (generated from Cargo.lock at release time).
  .
  The language model is not part of this package; see the copyright file of
- shelp-model-g270 or shelp-model-s135.
+ shelp-model-g270-v2, shelp-model-g270 or shelp-model-s135.
 
 Files: *
 Copyright: 2026 The shelp authors
@@ -203,10 +202,11 @@ so you can review/edit it and press Enter yourself):
   zsh:  add to ~/.zshrc    eval "$(shelp init zsh)"
 
 Models
-  The default model lives in the shelp-model-g270 package
-  (/usr/share/shelp/models/shelp-g270.gguf); the smaller alternative is
+  The default model lives in the shelp-model-g270-v2 package
+  (/usr/share/shelp/models/shelp-g270-v2.gguf); the smaller alternative is
   shelp-model-s135. Choose with --model, $SHELP_MODEL, or "model = ..." in
-  ~/.config/shelp/config.toml.
+  ~/.config/shelp/config.toml. Without a choice, shelp uses g270-v2, or
+  whichever model is installed.
 
 Daemon
   The first request starts a per-user background daemon that keeps the model
@@ -235,7 +235,7 @@ cat > "$WORK/changelog" <<EOF
 shelp ($DEBVER) unstable; urgency=medium
 
   * Release $VERSION (preview): CLI + warm per-user daemon, llama.cpp backend,
-    bash/zsh hooks. Models ship separately (shelp-model-g270, shelp-model-s135).
+    bash/zsh hooks. Models ship separately (shelp-model-g270-v2, shelp-model-s135).
 
  -- shelp maintainers <Kanai2003@users.noreply.github.com>  $DATE
 EOF
@@ -264,8 +264,8 @@ Description: plain-English to shell command helper (preview)
  rating and a short explanation; the optional bash/zsh hook places the
  command on your next prompt line so you can review, edit and run it yourself.
  .
- This is a preview (v1) release. It needs a model package: shelp-model-g270
- (default) or shelp-model-s135.
+ This is a preview release. It needs a model package: shelp-model-g270-v2
+ (default), shelp-model-g270 or shelp-model-s135.
 EOF
 (cd "$ROOT" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$ROOT/DEBIAN/md5sums"
 chmod 0644 "$ROOT/DEBIAN/control" "$ROOT/DEBIAN/md5sums"

@@ -79,14 +79,14 @@ EOF
 # ---------- fake release ----------
 SRV="$T/srv"
 REL="$SRV/download/v0.1.0"
-MOD="$SRV/download/models-v1"
+MOD="$SRV/download/models-v2"
 mkdir -p "$REL" "$MOD" "$SRV/download/v0.0.9" "$SRV/latest"
 ln -s ../download/v0.1.0 "$SRV/latest/download"
 
 # dummy binary + debs (real .debs via dpkg-deb when available, else opaque bytes)
 FAKEBIN="$T/fake-shelp"
 printf '#!/bin/sh\necho "shelp 0.1.0"\n' > "$FAKEBIN"; chmod +x "$FAKEBIN"
-head -c 4096 /dev/urandom > "$MOD/shelp-g270.gguf"
+head -c 4096 /dev/urandom > "$MOD/shelp-g270-v2.gguf"
 head -c 2048 /dev/urandom > "$MOD/shelp-s135.gguf"
 build_deb() { # build_deb NAME ARCH OUTFILE FILES-SETUP-CMD
   local root="$T/debroot-$1"; mkdir -p "$root/DEBIAN"
@@ -101,7 +101,7 @@ for a in amd64 arm64; do
   build_deb shelp $a "$REL/shelp_$a.deb" 'mkdir -p "$root/usr/bin"; cp "$FAKEBIN" "$root/usr/bin/shelp"'
 done
 # shellcheck disable=SC2016
-build_deb shelp-model-g270 all "$REL/shelp-model-g270_all.deb" 'mkdir -p "$root/usr/share/shelp/models"; cp "$MOD/shelp-g270.gguf" "$root/usr/share/shelp/models/"'
+build_deb shelp-model-g270 all "$REL/shelp-model-g270-v2_all.deb" 'mkdir -p "$root/usr/share/shelp/models"; cp "$MOD/shelp-g270-v2.gguf" "$root/usr/share/shelp/models/"'
 # shellcheck disable=SC2016
 build_deb shelp-model-s135 all "$REL/shelp-model-s135_all.deb" 'mkdir -p "$root/usr/share/shelp/models"; cp "$MOD/shelp-s135.gguf" "$root/usr/share/shelp/models/"'
 
@@ -117,7 +117,7 @@ else
   tar -czf "$REL/shelp-macos-arm64.tar.gz" -C "$T/tb" shelp-0.1.0-macos-arm64
 fi
 (cd "$REL" && sha256sum ./*.deb shelp-macos-arm64.tar.gz | sed 's| \./| |' > SHA256SUMS)
-(cd "$MOD" && sha256sum shelp-g270.gguf shelp-s135.gguf > SHA256SUMS)
+(cd "$MOD" && sha256sum shelp-g270-v2.gguf shelp-s135.gguf > SHA256SUMS)
 # v0.0.9: same files, but SHA256SUMS lies about the binary deb
 cp "$REL"/*.deb "$REL/shelp-macos-arm64.tar.gz" "$SRV/download/v0.0.9/"
 sed "s/^[0-9a-f]*\(  shelp_amd64.deb\)$/$(printf '0%.0s' $(seq 64))\1/" "$REL/SHA256SUMS" > "$SRV/download/v0.0.9/SHA256SUMS"
@@ -144,7 +144,7 @@ S="$T/shim-dry"; make_shims "$S" Linux x86_64
 run_install dry "$S" "$T/h-dry" -- --dry-run --version 0.1.0; rc=$?
 check "dry-run: exit 0" [ $rc = 0 ]
 check "dry-run: versioned deb URL" has "$OUTF" "would download $BASE/download/v0.1.0/shelp_amd64.deb"
-check "dry-run: apt command" has "$OUTF" "${SUDO_PFX}apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb"
+check "dry-run: apt command" has "$OUTF" "${SUDO_PFX}apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb"
 check "dry-run: nothing run" [ ! -s "$S/log" ]
 check "dry-run: no downloads" bash -c "! grep -q 'GET ' '$T/http.log'"
 
@@ -152,9 +152,9 @@ check "dry-run: no downloads" bash -c "! grep -q 'GET ' '$T/http.log'"
 S="$T/shim-apt"; make_shims "$S" Linux x86_64
 run_install apt-y "$S" "$T/h-apt" -- -y --version 0.1.0; rc=$?
 check "apt -y: exit 0" [ $rc = 0 ]
-check "apt -y: ran apt install with both debs" has "$S/log" "apt install -y ./shelp_amd64.deb ./shelp-model-g270_all.deb"
-[ -n "$SUDO_PFX" ] && check "apt -y: through sudo" has "$S/log" "sudo apt install -y ./shelp_amd64.deb ./shelp-model-g270_all.deb"
-check "apt -y: debs present in apt's cwd" has "$S/log" "shelp-model-g270_all.deb shelp_amd64.deb"
+check "apt -y: ran apt install with both debs" has "$S/log" "apt install -y ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb"
+[ -n "$SUDO_PFX" ] && check "apt -y: through sudo" has "$S/log" "sudo apt install -y ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb"
+check "apt -y: debs present in apt's cwd" has "$S/log" "shelp-model-g270-v2_all.deb shelp_amd64.deb"
 check "apt -y: hook hint for bash" has "$OUTF" "echo 'eval \"\$(shelp init bash)\"' >> ~/.bashrc"
 check "apt -y: test command hint" has "$OUTF" "shelp what is my ip address"
 
@@ -162,17 +162,17 @@ check "apt -y: test command hint" has "$OUTF" "shelp what is my ip address"
 S="$T/shim-s135"; make_shims "$S" Linux aarch64
 run_install apt-s135 "$S" "$T/h-s135" -- -y --with-s135; rc=$?
 check "apt s135: exit 0" [ $rc = 0 ]
-check "apt s135: three debs, arm64" has "$S/log" "apt install -y ./shelp_arm64.deb ./shelp-model-g270_all.deb ./shelp-model-s135_all.deb"
+check "apt s135: three debs, arm64" has "$S/log" "apt install -y ./shelp_arm64.deb ./shelp-model-g270-v2_all.deb ./shelp-model-s135_all.deb"
 check "apt s135: latest URL used" grep -q "GET /latest/download/shelp_arm64.deb" "$T/http.log"
 
 # ---------- Linux apt, no tty, no -y: print the command ----------
 S="$T/shim-notty"; make_shims "$S" Linux x86_64
 run_install apt-notty "$S" "$T/h-notty" -- --version 0.1.0; rc=$?
 check "no tty: exit 0" [ $rc = 0 ]
-check "no tty: prints the apt command" has "$OUTF" "&& ${SUDO_PFX}apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb"
+check "no tty: prints the apt command" has "$OUTF" "&& ${SUDO_PFX}apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb"
 check "no tty: did not run sudo/apt" [ ! -s "$S/log" ]
 DIR="$(sed -n 's/^  cd \(.*\) && .*apt install.*/\1/p' "$OUTF")"
-check "no tty: downloaded files kept for the printed command" test -n "$DIR" -a -f "$DIR/shelp_amd64.deb" -a -f "$DIR/shelp-model-g270_all.deb"
+check "no tty: downloaded files kept for the printed command" test -n "$DIR" -a -f "$DIR/shelp_amd64.deb" -a -f "$DIR/shelp-model-g270-v2_all.deb"
 [ -n "$DIR" ] && rm -rf "$DIR"
 
 # ---------- bad checksum aborts ----------
@@ -188,7 +188,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   XENV="SHELP_NO_APT=1" run_install noapt "$S" "$T/h-noapt" -- --version 0.1.0; rc=$?
   check "no apt: exit 0" [ $rc = 0 ]
   check "no apt: binary installed" [ -x "$T/h-noapt/.local/bin/shelp" ]
-  check "no apt: model installed" cmp -s "$MOD/shelp-g270.gguf" "$T/h-noapt/.local/share/shelp/models/shelp-g270.gguf"
+  check "no apt: model installed" cmp -s "$MOD/shelp-g270-v2.gguf" "$T/h-noapt/.local/share/shelp/models/shelp-g270-v2.gguf"
   check "no apt: PATH warning" has "$OUTF" "is not on your PATH"
   check "no apt: apt not run" [ ! -s "$S/log" ]
 else
@@ -201,7 +201,7 @@ fi
   XENV="SHELP_NO_BREW=1" run_install mac "$S" "$T/h-mac" -- --with-s135; rc=$?
   check "mac: exit 0" [ $rc = 0 ]
   check "mac: binary installed and runs" bash -c "[ \"\$('$T/h-mac/.local/bin/shelp' --version)\" = 'shelp 0.1.0' ]"
-  check "mac: g270 model installed" cmp -s "$MOD/shelp-g270.gguf" "$T/h-mac/.local/share/shelp/models/shelp-g270.gguf"
+  check "mac: g270 model installed" cmp -s "$MOD/shelp-g270-v2.gguf" "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf"
   check "mac: s135 model installed" cmp -s "$MOD/shelp-s135.gguf" "$T/h-mac/.local/share/shelp/models/shelp-s135.gguf"
   check "mac: docs installed" [ -f "$T/h-mac/.local/share/doc/shelp/README.md" ]
   check "mac: PATH warning" has "$OUTF" "is not on your PATH"
@@ -209,13 +209,13 @@ fi
   : > "$T/http.log"
   XENV="SHELP_NO_BREW=1" run_install mac2 "$S" "$T/h-mac" --; rc=$?
   check "mac rerun: exit 0" [ $rc = 0 ]
-  check "mac rerun: model not re-downloaded" bash -c "! grep -q 'GET /download/models-v1/shelp-g270.gguf' '$T/http.log'"
+  check "mac rerun: model not re-downloaded" bash -c "! grep -q 'GET /download/models-v2/shelp-g270-v2.gguf' '$T/http.log'"
   # corrupted model on the server side of the check: bad SHA256SUMS for models aborts
-  cp "$MOD/SHA256SUMS" "$T/msums.bak"; sed -i "s/^[0-9a-f]*\(  shelp-g270.gguf\)$/$(printf 'f%.0s' $(seq 64))\1/" "$MOD/SHA256SUMS"
-  rm -f "$T/h-mac/.local/share/shelp/models/shelp-g270.gguf"
+  cp "$MOD/SHA256SUMS" "$T/msums.bak"; sed -i "s/^[0-9a-f]*\(  shelp-g270-v2.gguf\)$/$(printf 'f%.0s' $(seq 64))\1/" "$MOD/SHA256SUMS"
+  rm -f "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf"
   XENV="SHELP_NO_BREW=1" run_install mac-bad "$S" "$T/h-mac" --; rc=$?
   check "mac bad model sum: non-zero exit" [ $rc != 0 ]
-  check "mac bad model sum: model not installed" [ ! -e "$T/h-mac/.local/share/shelp/models/shelp-g270.gguf" ]
+  check "mac bad model sum: model not installed" [ ! -e "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf" ]
   cp "$T/msums.bak" "$MOD/SHA256SUMS"
 }
 
@@ -237,12 +237,12 @@ check "freebsd: refused" [ $rc != 0 ]
 
 # ---------- macOS .pkg: build-pkg.sh --dry-run stages the payload (no pkgbuild on Linux) ----------
 OUTF="$T/pkg.out"
-mkdir -p "$T/pkgmodels"; cp "$MOD/shelp-g270.gguf" "$T/pkgmodels/"
-(cd "$T/pkgmodels" && sha256sum shelp-g270.gguf > SHA256SUMS)
+mkdir -p "$T/pkgmodels"; cp "$MOD/shelp-g270-v2.gguf" "$T/pkgmodels/"
+(cd "$T/pkgmodels" && sha256sum shelp-g270-v2.gguf > SHA256SUMS)
 if "$PKG/macos/build-pkg.sh" --binary "$FAKEBIN" --model-dir "$T/pkgmodels" --version 0.1.0 \
      --dry-run --stage-dir "$T/pkgstage" > "$OUTF" 2>&1; then
   ok "build-pkg --dry-run: exit 0"
-  for f in usr/local/bin/shelp usr/local/share/shelp/models/shelp-g270.gguf usr/local/share/shelp/uninstall.sh \
+  for f in usr/local/bin/shelp usr/local/share/shelp/models/shelp-g270-v2.gguf usr/local/share/shelp/uninstall.sh \
            usr/local/share/doc/shelp/LICENSE-MIT usr/local/share/doc/shelp/LICENSE-APACHE usr/local/share/doc/shelp/GEMMA_NOTICE.txt \
            usr/local/share/doc/shelp/GEMMA_TERMS_OF_USE.txt usr/local/share/doc/shelp/GEMMA_PROHIBITED_USE_POLICY.txt; do
     check "build-pkg payload: $f" [ -f "$T/pkgstage/payload/$f" ]
@@ -253,7 +253,7 @@ if "$PKG/macos/build-pkg.sh" --binary "$FAKEBIN" --model-dir "$T/pkgmodels" --ve
 else
   bad "build-pkg --dry-run: exit 0 (repo docs/licenses missing?)" "$OUTF"
 fi
-head -c 10 /dev/urandom >> "$T/pkgmodels/shelp-g270.gguf"
+head -c 10 /dev/urandom >> "$T/pkgmodels/shelp-g270-v2.gguf"
 "$PKG/macos/build-pkg.sh" --binary "$FAKEBIN" --model-dir "$T/pkgmodels" --dry-run --stage-dir "$T/pkgstage2" > "$OUTF" 2>&1
 check "build-pkg: model not matching SHA256SUMS is refused" [ $? != 0 ]
 if ! command -v pkgbuild >/dev/null 2>&1; then
@@ -269,16 +269,16 @@ check "sh -n uninstall.sh" sh -n "$PKG/macos/uninstall.sh"
 cp -R "$PKG/homebrew-tap" "$T/tap"
 OUTF="$T/uf.out"
 "$PKG/update-formula.sh" --version 0.2.0 --tarball "$REL/shelp-macos-arm64.tar.gz" \
-  --model-sha256 "$(sha "$MOD/shelp-g270.gguf")" --tap-dir "$T/tap" > "$OUTF" 2>&1
+  --model-sha256 "$(sha "$MOD/shelp-g270-v2.gguf")" --tap-dir "$T/tap" > "$OUTF" 2>&1
 check "update-formula: tarball sha" has "$T/tap/Formula/shelp.rb" "sha256 \"$(sha "$REL/shelp-macos-arm64.tar.gz")\""
-check "update-formula: model sha" has "$T/tap/Formula/shelp.rb" "    sha256 \"$(sha "$MOD/shelp-g270.gguf")\""
+check "update-formula: model sha" has "$T/tap/Formula/shelp.rb" "    sha256 \"$(sha "$MOD/shelp-g270-v2.gguf")\""
 check "update-formula: version + url" bash -c "grep -q 'version \"0.2.0\"' '$T/tap/Formula/shelp.rb' && grep -q 'download/v0.2.0/shelp-macos-arm64.tar.gz' '$T/tap/Formula/shelp.rb'"
-check "update-formula: model url untouched" has "$T/tap/Formula/shelp.rb" "releases/download/models-v1/shelp-g270.gguf"
+check "update-formula: model url untouched" has "$T/tap/Formula/shelp.rb" "releases/download/models-v2/shelp-g270-v2.gguf"
 cp "$T/tap/Formula/shelp.rb" "$T/once.rb"
 "$PKG/update-formula.sh" --version 0.2.0 --tarball "$REL/shelp-macos-arm64.tar.gz" \
-  --model-sha256 "$(sha "$MOD/shelp-g270.gguf")" --tap-dir "$T/tap" > "$OUTF" 2>&1
+  --model-sha256 "$(sha "$MOD/shelp-g270-v2.gguf")" --tap-dir "$T/tap" > "$OUTF" 2>&1
 check "update-formula: idempotent" cmp -s "$T/once.rb" "$T/tap/Formula/shelp.rb"
-MODEL_SHA_REPO="$(sed -n '/resource "model-g270"/,/end/s/.*sha256 "\(.*\)"/\1/p' "$PKG/homebrew-tap/Formula/shelp.rb")"
+MODEL_SHA_REPO="$(sed -n '/resource "model-g270-v2"/,/end/s/.*sha256 "\(.*\)"/\1/p' "$PKG/homebrew-tap/Formula/shelp.rb")"
 "$PKG/update-formula.sh" --version 0.1.0 --placeholder --model-sha256 "$MODEL_SHA_REPO" --tap-dir "$T/tap" > "$OUTF" 2>&1
 check "update-formula: back to the repo formula" cmp -s "$PKG/homebrew-tap/Formula/shelp.rb" "$T/tap/Formula/shelp.rb"
 

@@ -31,7 +31,7 @@ It knows two targets only: **macOS with zsh** and **Debian/Ubuntu with bash**.
 
 | | |
 |---|---|
-| Release file | `shelp-s135.gguf` (GitHub release `models-v1`) |
+| Release file | `shelp-s135.gguf` (GitHub release `models-v2`) |
 | Size | 144,810,944 bytes |
 | SHA-256 | `5c6064e9403e569832759614e786bc60aa15f0cc7c2a24fa133fa9e86b973c4a` |
 | Quantization | Q8_0 |

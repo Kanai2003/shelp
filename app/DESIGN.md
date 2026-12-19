@@ -42,10 +42,11 @@ Rust only on users' machines. One binary `shelp`; it is both the CLI and the dae
   mode). Exit codes and hook behaviour unchanged.
 
 ## Model files
-- GGUF names: shelp-g270.gguf, shelp-s135.gguf (release asset names too).
+- GGUF names: shelp-g270-v2.gguf (default), shelp-s135.gguf, shelp-g270.gguf (release asset names too).
+- Default: g270-v2; with no --model/SHELP_MODEL/config choice and g270-v2 missing, the first installed model in MODELS order.
 - Search: $SHELP_MODEL_DIR, <exe>/../share/shelp/models, ~/.local/share/shelp/models, /usr/share/shelp/models, /usr/local/share/shelp/models, /opt/homebrew/share/shelp/models.
-- .deb: /usr/bin/shelp, /usr/share/shelp/models/shelp-g270.gguf (package shelp-model-g270), .../shelp-s135.gguf (shelp-model-s135).
-- Homebrew: bin/shelp, share/shelp/models/shelp-g270.gguf.
+- .deb: /usr/bin/shelp, /usr/share/shelp/models/shelp-g270-v2.gguf (package shelp-model-g270-v2), .../shelp-s135.gguf (shelp-model-s135).
+- Homebrew and macOS .pkg: bin/shelp, share/shelp/models/shelp-g270-v2.gguf.
 
 ## Inference
 - Prompt = prompt::render(...). BOS added per GGUF metadata (add_bos). Special tokens parsed.
@@ -75,10 +76,12 @@ dataset/, training/, eval/, models/ (Modelfiles, model cards, download.sh; *.ggu
 - home: https://github.com/Kanai2003/shelp (releases, issues, security reports). Homebrew tap repo
   https://github.com/Kanai2003/homebrew-tap (`brew tap kanai2003/tap && brew install shelp`); macOS package id
   `io.github.kanai2003.shelp`. The release workflow only runs in the home repository (owner guard), never on forks.
-- release `v0.1.0` assets (stable names, so .../releases/latest/download/<name> works):
-  shelp_amd64.deb, shelp_arm64.deb, shelp-model-g270_all.deb, shelp-model-s135_all.deb,
-  shelp-macos-arm64.tar.gz, SHA256SUMS.
-- release `models-v1` assets: shelp-g270.gguf, shelp-s135.gguf, SHA256SUMS (uploaded once; CI + brew + download.sh fetch from here).
-- Linux install: `sudo apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb` (shelp Depends: shelp-model-g270;
+- release `v0.2.0` assets (stable names, so .../releases/latest/download/<name> works):
+  shelp_amd64.deb, shelp_arm64.deb, shelp-model-g270-v2_all.deb, shelp-model-s135_all.deb,
+  shelp-macos-arm64.pkg, shelp-macos-arm64.tar.gz, install.sh, SHA256SUMS.
+- release `models-v2` assets: shelp-g270-v2.gguf, shelp-s135.gguf, shelp-g270.gguf, SHA256SUMS (uploaded once; CI + brew +
+  install.sh + download.sh fetch from here; CI uses `gh release download`, so it works while the repo is private).
+- Linux install: `sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb` (shelp Depends:
+  shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135;
   apt cannot resolve a Depends from a sibling file, so both files go in one command; install.sh does it for you).
-- Version 0.1.0, v1 models are a preview.
+- Version 0.2.0 (default model g270-v2); app and models are a preview.
