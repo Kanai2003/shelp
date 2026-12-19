@@ -1,9 +1,20 @@
-# shelp
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg">
+    <img alt="shelp = shell + help: SHEL from shell, HELP from help" src="assets/banner-light.svg" width="760">
+  </picture>
+</p>
 
-**Plain English in, one shell command out. Fully offline.**
+<h1 align="center">shelp</h1>
 
-[![CI](https://github.com/Kanai2003/shelp/actions/workflows/ci.yml/badge.svg)](https://github.com/Kanai2003/shelp/actions/workflows/ci.yml)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+<p align="center"><b>shel</b>l + <b>help</b>: the name joins <b>SHEL</b> from <i>shell</i> and <b>HELP</b> from <i>help</i>.<br>
+<b>Plain English in, one shell command out. Fully offline.</b></p>
+
+<p align="center">
+  <a href="https://github.com/Kanai2003/shelp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Kanai2003/shelp/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="#license"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg"></a>
+</p>
 
 `shelp` turns a request like `shelp what is my ip address` into a single shell command,
 with a safety label and a one-line explanation. Common requests are answered from a
