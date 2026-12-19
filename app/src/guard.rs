@@ -17,13 +17,19 @@ const MARKERS: &[(&str, &str)] = &[
     (r"xargs\s+kill", "stops processes"),
     (r"fuser\s+-k", "stops processes"),
     (r"\s-delete(\s|$)", "deletes files"),
-    (r"docker\s+(stop|kill|rm|rmi|restart)\b", "stops or removes containers"),
+    (
+        r"docker\s+(stop|kill|rm|rmi|restart)\b",
+        "stops or removes containers",
+    ),
     (r"docker\s+\w*\s*prune", "deletes docker data"),
     (r"compose\s+(stop|restart)\b", "stops services"),
     (r"compose\s+down\s+(-v|--volumes)", "deletes volumes"),
     (r"git\s+reset\s+--hard", "discards work"),
     (r"git\s+clean\s+-\w*f", "deletes files"),
-    (r"git\s+push\s+.*(--force|-f\b|--delete)", "rewrites or deletes remote"),
+    (
+        r"git\s+push\s+.*(--force|-f\b|--delete)",
+        "rewrites or deletes remote",
+    ),
     (r"git\s+branch\s+-[dD]\b", "deletes a branch"),
     (r"git\s+restore\s+(?!--staged)", "discards edits"),
     (r"(^|\s)sed\s+-i", "edits files in place"),
@@ -31,8 +37,14 @@ const MARKERS: &[(&str, &str)] = &[
     (r"(^|\s)(mkfs\S*|dd)\s", "writes raw disks"),
     (r"diskutil\s+erase", "erases a disk"),
     (r"\s--write\b|\s--fix\b", "rewrites files"),
-    (r"(^|\s)(apt|apt-get)\s+(remove|purge|autoremove)", "removes software"),
-    (r"(brew|npm|pnpm|pip)\s.*\b(uninstall|remove)\b", "removes software"),
+    (
+        r"(^|\s)(apt|apt-get)\s+(remove|purge|autoremove)",
+        "removes software",
+    ),
+    (
+        r"(brew|npm|pnpm|pip)\s.*\b(uninstall|remove)\b",
+        "removes software",
+    ),
     // Added after the v1 eval (not in prepare.py):
     // `git checkout -- file`, `git checkout HEAD -- file`, `git checkout .` discard edits;
     // branch switches (`git checkout main`, `git checkout -b x`) do not match.
@@ -40,16 +52,47 @@ const MARKERS: &[(&str, &str)] = &[
     (r"brew\s+upgrade\b", "upgrades software"),
 ];
 
-fn compiled() -> &'static [(Regex, &'static str)] {
-    static RES: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
-    RES.get_or_init(|| {
-        MARKERS.iter().map(|(p, why)| (Regex::new(p).expect("guard pattern"), *why)).collect()
-    })
+/// Literal words at least one of which must appear for the pattern at the same index to match.
+/// Lets `risk` skip compiling most patterns (fancy-regex compilation costs ~3 ms for all of them).
+const TRIGGERS: &[&[&str]] = &[
+    &["sudo"],
+    &["rm"],
+    &["rm"],
+    &["kill"],
+    &["kill"],
+    &["fuser"],
+    &["-delete"],
+    &["docker"],
+    &["prune"],
+    &["compose"],
+    &["compose"],
+    &["reset"],
+    &["clean"],
+    &["push"],
+    &["branch"],
+    &["restore"],
+    &["sed"],
+    &["shutdown", "reboot"],
+    &["mkfs", "dd"],
+    &["diskutil"],
+    &["--write", "--fix"],
+    &["apt"],
+    &["uninstall", "remove"],
+    &["checkout"],
+    &["brew"],
+];
+
+fn compiled(i: usize) -> &'static Regex {
+    static RES: [OnceLock<Regex>; MARKERS.len()] = [const { OnceLock::new() }; MARKERS.len()];
+    RES[i].get_or_init(|| Regex::new(MARKERS[i].0).expect("guard pattern"))
 }
 
 /// Reason the command needs a second look, if any pattern matches.
 pub fn risk(command: &str) -> Option<&'static str> {
-    compiled().iter().find(|(re, _)| re.is_match(command).unwrap_or(false)).map(|(_, why)| *why)
+    (0..MARKERS.len())
+        .filter(|&i| TRIGGERS[i].iter().any(|t| command.contains(t)))
+        .find(|&i| compiled(i).is_match(command).unwrap_or(false))
+        .map(|i| MARKERS[i].1)
 }
 
 /// Normalize the label and apply the patterns to an answer in place.
@@ -64,12 +107,15 @@ pub fn apply(resp: &mut Response) {
         resp.safety = "blocked".to_string();
         return;
     }
-    if resp.safety == "safe" {
-        if let Some(why) = risk(&resp.command) {
-            resp.safety = "confirm".to_string();
-            let sep = if resp.explanation.is_empty() { "" } else { " " };
-            resp.explanation = format!("{}{sep}(shelp: {why} — check before running)", resp.explanation);
-        }
+    if resp.safety == "safe"
+        && let Some(why) = risk(&resp.command)
+    {
+        resp.safety = "confirm".to_string();
+        let sep = if resp.explanation.is_empty() { "" } else { " " };
+        resp.explanation = format!(
+            "{}{sep}(shelp: {why} — check before running)",
+            resp.explanation
+        );
     }
 }
 
@@ -78,7 +124,13 @@ mod tests {
     use super::*;
 
     fn ans(command: &str, safety: &str) -> Response {
-        Response { ok: true, command: command.into(), safety: safety.into(), explanation: "Does it.".into(), ..Default::default() }
+        Response {
+            ok: true,
+            command: command.into(),
+            safety: safety.into(),
+            explanation: "Does it.".into(),
+            ..Default::default()
+        }
     }
 
     #[track_caller]
@@ -93,7 +145,12 @@ mod tests {
 
     #[test]
     fn all_patterns_compile() {
-        assert_eq!(compiled().len(), MARKERS.len());
+        assert_eq!(TRIGGERS.len(), MARKERS.len());
+        for i in 0..MARKERS.len() {
+            compiled(i);
+            // every trigger is a literal the pattern needs
+            assert!(TRIGGERS[i].iter().all(|t| MARKERS[i].0.contains(t.trim_start_matches('-')) || t.starts_with('-')), "{}", MARKERS[i].0);
+        }
     }
 
     #[test]
@@ -169,7 +226,10 @@ mod tests {
         hit("git clean -xdf", "deletes files");
         hit("git push --force origin main", "rewrites or deletes remote");
         hit("git push -f", "rewrites or deletes remote");
-        hit("git push origin --delete feature", "rewrites or deletes remote");
+        hit(
+            "git push origin --delete feature",
+            "rewrites or deletes remote",
+        );
         hit("git branch -d old", "deletes a branch");
         hit("git branch -D old", "deletes a branch");
         hit("git restore file.txt", "discards edits");
@@ -227,7 +287,15 @@ mod tests {
 
     #[test]
     fn safe_examples() {
-        for c in ["hostname -I", "ipconfig getifaddr en0", "ls -la", "df -h", "git status", "git log --oneline -5", "du -sh *"] {
+        for c in [
+            "hostname -I",
+            "ipconfig getifaddr en0",
+            "ls -la",
+            "df -h",
+            "git status",
+            "git log --oneline -5",
+            "du -sh *",
+        ] {
             miss(c);
         }
     }
@@ -237,20 +305,29 @@ mod tests {
         let mut r = ans("rm -rf build", "safe");
         apply(&mut r);
         assert_eq!(r.safety, "confirm");
-        assert_eq!(r.explanation, "Does it. (shelp: deletes files — check before running)");
+        assert_eq!(
+            r.explanation,
+            "Does it. (shelp: deletes files — check before running)"
+        );
     }
 
     #[test]
     fn apply_keeps_confirm_and_blocked() {
         let mut r = ans("fuser -k 3000/tcp", "confirm");
         apply(&mut r);
-        assert_eq!((r.safety.as_str(), r.explanation.as_str()), ("confirm", "Does it."));
+        assert_eq!(
+            (r.safety.as_str(), r.explanation.as_str()),
+            ("confirm", "Does it.")
+        );
         let mut r = ans("rm -rf /", "blocked");
         apply(&mut r);
         assert_eq!(r.safety, "blocked");
         let mut r = ans("ls", "safe");
         apply(&mut r);
-        assert_eq!((r.safety.as_str(), r.explanation.as_str()), ("safe", "Does it."));
+        assert_eq!(
+            (r.safety.as_str(), r.explanation.as_str()),
+            ("safe", "Does it.")
+        );
     }
 
     #[test]

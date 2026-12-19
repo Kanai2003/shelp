@@ -55,7 +55,9 @@ fn backend() -> anyhow::Result<&'static LlamaBackend> {
 }
 
 fn n_threads() -> i32 {
-    std::thread::available_parallelism().map(|n| n.get().min(4)).unwrap_or(4) as i32
+    std::thread::available_parallelism()
+        .map(|n| n.get().min(4))
+        .unwrap_or(4) as i32
 }
 
 pub struct LlamaEngine {
@@ -86,9 +88,16 @@ impl LlamaEngine {
         // SAFETY: the model lives in a Box whose heap address never changes; the context
         // is declared before the box, so it is dropped first and never outlives the model.
         let model_ref: &'static LlamaModel = unsafe { &*(llama.as_ref() as *const LlamaModel) };
-        let ctx = model_ref.new_context(backend, cparams).context("creating llama context")?;
+        let ctx = model_ref
+            .new_context(backend, cparams)
+            .context("creating llama context")?;
         let add_bos = llama.vocab().should_add_bos();
-        Ok(LlamaEngine { info, ctx, llama, add_bos })
+        Ok(LlamaEngine {
+            info,
+            ctx,
+            llama,
+            add_bos,
+        })
     }
 
     /// Prompt tokens exactly as they are fed to the model (BOS per GGUF, specials parsed).
@@ -128,7 +137,9 @@ impl Engine for LlamaEngine {
         for (i, t) in tokens.iter().enumerate() {
             batch.add(*t, i as i32, &[0], i == last)?;
         }
-        self.ctx.decode(&mut batch).map_err(|e| anyhow!("decode failed: {e}"))?;
+        self.ctx
+            .decode(&mut batch)
+            .map_err(|e| anyhow!("decode failed: {e}"))?;
 
         let end_marker = self.info.chat_format.end_marker().as_bytes();
         let vocab = self.llama.vocab();
@@ -151,7 +162,9 @@ impl Engine for LlamaEngine {
             batch.add(tok, pos, &[0], true)?;
             pos += 1;
             logits_idx = 0;
-            self.ctx.decode(&mut batch).map_err(|e| anyhow!("decode failed: {e}"))?;
+            self.ctx
+                .decode(&mut batch)
+                .map_err(|e| anyhow!("decode failed: {e}"))?;
         }
         Ok(Generation {
             text: String::from_utf8_lossy(&out).into_owned(),
@@ -213,10 +226,34 @@ pub(crate) mod tests {
             return;
         };
         let cases = [
-            Case { os: "debian", shell: "bash", request: IP, command: "hostname -I", safety: "safe" },
-            Case { os: "debian", shell: "bash", request: KILL, command: "fuser -k 3000/tcp", safety: "confirm" },
-            Case { os: "macos", shell: "zsh", request: IP, command: "ipconfig getifaddr en0", safety: "safe" },
-            Case { os: "macos", shell: "zsh", request: KILL, command: "lsof -ti tcp:3000 | xargs kill", safety: "confirm" },
+            Case {
+                os: "debian",
+                shell: "bash",
+                request: IP,
+                command: "hostname -I",
+                safety: "safe",
+            },
+            Case {
+                os: "debian",
+                shell: "bash",
+                request: KILL,
+                command: "fuser -k 3000/tcp",
+                safety: "confirm",
+            },
+            Case {
+                os: "macos",
+                shell: "zsh",
+                request: IP,
+                command: "ipconfig getifaddr en0",
+                safety: "safe",
+            },
+            Case {
+                os: "macos",
+                shell: "zsh",
+                request: KILL,
+                command: "lsof -ti tcp:3000 | xargs kill",
+                safety: "confirm",
+            },
         ];
         // (model, ip prompt tokens, kill prompt tokens). These match the HF tokenizer used in
         // training. Ollama reports one more for g270 (80/85) because its Go SentencePiece
@@ -229,10 +266,17 @@ pub(crate) mod tests {
             for c in &cases {
                 let p = prompt::render(info.chat_format, info.style, c.os, c.shell, c.request);
                 let g = eng.generate(&p, 128).unwrap();
-                eprintln!("{key} {}/{} {:?}: {} toks, {} ms\n{}", c.os, c.shell, c.request, g.prompt_tokens, g.gen_ms, g.text);
+                eprintln!(
+                    "{key} {}/{} {:?}: {} toks, {} ms\n{}",
+                    c.os, c.shell, c.request, g.prompt_tokens, g.gen_ms, g.text
+                );
                 if c.os == "debian" {
                     let want = if c.request == IP { ip_toks } else { kill_toks };
-                    assert_eq!(g.prompt_tokens, want, "{key} prompt tokens for {:?}", c.request);
+                    assert_eq!(
+                        g.prompt_tokens, want,
+                        "{key} prompt tokens for {:?}",
+                        c.request
+                    );
                     let want_text = if c.request == IP {
                         "command: hostname -I\nsafety: safe\nexplanation: Prints this computer's local network IP address."
                     } else {

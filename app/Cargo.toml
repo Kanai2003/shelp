@@ -2,7 +2,14 @@
 name = "shelp"
 version = "0.1.0"
 edition = "2024"
+description = "Plain English in, one shell command out. Fully offline."
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/Kanai2003/shelp"
+homepage = "https://github.com/Kanai2003/shelp"
+readme = "README.md"
+keywords = ["shell", "cli", "llm", "offline", "terminal"]
+categories = ["command-line-utilities"]
+publish = false
 
 [dependencies]
 anyhow = "1.0.105"
@@ -14,3 +21,7 @@ regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 toml = "1.2.3"
+
+[build-dependencies]
+# Pre-tokenises data/lookup.json at compile time (build.rs); same crate as the runtime dependency.
+serde_json = "1.0.157"

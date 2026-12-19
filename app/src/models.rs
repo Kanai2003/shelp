@@ -59,7 +59,10 @@ pub const MODELS: &[ModelInfo] = &[
 /// Accepts "g270", "shelp:g270", "shelp-g270" (any case).
 pub fn lookup(name: &str) -> Option<&'static ModelInfo> {
     let n = name.trim().to_ascii_lowercase();
-    let key = n.strip_prefix("shelp:").or_else(|| n.strip_prefix("shelp-")).unwrap_or(&n);
+    let key = n
+        .strip_prefix("shelp:")
+        .or_else(|| n.strip_prefix("shelp-"))
+        .unwrap_or(&n);
     MODELS.iter().find(|m| m.key == key)
 }
 
@@ -84,7 +87,11 @@ pub fn search_dirs() -> Vec<PathBuf> {
     } else if let Some(h) = std::env::var_os("HOME") {
         dirs.push(PathBuf::from(h).join(".local/share/shelp/models"));
     }
-    for d in ["/usr/share/shelp/models", "/usr/local/share/shelp/models", "/opt/homebrew/share/shelp/models"] {
+    for d in [
+        "/usr/share/shelp/models",
+        "/usr/local/share/shelp/models",
+        "/opt/homebrew/share/shelp/models",
+    ] {
         dirs.push(PathBuf::from(d));
     }
     dirs
@@ -96,7 +103,10 @@ pub fn find(model: &ModelInfo) -> Option<PathBuf> {
 }
 
 pub fn find_in(model: &ModelInfo, dirs: &[PathBuf]) -> Option<PathBuf> {
-    dirs.iter().map(|d| d.join(model.file)).find(|p| p.is_file()).map(|p| clean(&p))
+    dirs.iter()
+        .map(|d| d.join(model.file))
+        .find(|p| p.is_file())
+        .map(|p| clean(&p))
 }
 
 fn clean(p: &Path) -> PathBuf {
@@ -123,7 +133,10 @@ mod tests {
         assert!(lookup("gpt").is_none());
         assert_eq!(lookup("shelp:g270-v2").unwrap().style, PromptStyle::V2);
         assert_eq!(lookup("shelp-g270-v2").unwrap().file, "shelp-g270-v2.gguf");
-        assert_eq!(lookup(DEFAULT_MODEL).unwrap().chat_format, ChatFormat::Gemma);
+        assert_eq!(
+            lookup(DEFAULT_MODEL).unwrap().chat_format,
+            ChatFormat::Gemma
+        );
     }
 
     #[test]
@@ -131,9 +144,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("shelp-models-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let m = lookup("s135").unwrap();
-        assert!(find_in(m, &[dir.clone()]).is_none());
+        assert!(find_in(m, std::slice::from_ref(&dir)).is_none());
         std::fs::write(dir.join(m.file), b"x").unwrap();
-        assert!(find_in(m, &[dir.clone()]).is_some());
+        assert!(find_in(m, std::slice::from_ref(&dir)).is_some());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

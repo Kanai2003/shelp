@@ -1,3 +1,4 @@
+mod check;
 mod client;
 mod config;
 mod daemon;
@@ -5,6 +6,8 @@ mod detect;
 mod engine;
 mod guard;
 mod hooks;
+mod lookup;
+mod lookup_norm;
 mod models;
 mod prompt;
 mod protocol;
@@ -25,7 +28,10 @@ Shell integration (puts the command on your next prompt, never runs it):
   bash: eval \"$(shelp init bash)\"   in ~/.bashrc
   zsh:  eval \"$(shelp init zsh)\"    in ~/.zshrc
 
-Config: ~/.config/shelp/config.toml (model, idle_timeout, os, shell).
+Common requests are answered from a built-in table of verified commands without
+loading the model (--no-lookup, or `lookup = false` in the config, always asks the model).
+
+Config: ~/.config/shelp/config.toml (model, idle_timeout, os, shell, lookup).
 Env: SHELP_MODEL, SHELP_IDLE_TIMEOUT, SHELP_MODEL_DIR, NO_COLOR.";
 
 /// Turn a plain-English request into one shell command, using a small local model.
@@ -39,7 +45,7 @@ struct Cli {
     #[arg(value_name = "REQUEST")]
     request: Vec<String>,
 
-    /// Model: g270 (default) or s135.
+    /// Model: g270 (default), s135 or g270-v2.
     #[arg(long, short = 'm')]
     model: Option<String>,
     /// Target OS: debian or macos (default: this machine).
@@ -57,6 +63,9 @@ struct Cli {
     /// For shell hooks: full card (command included) on stderr, only the command on stdout.
     #[arg(long)]
     hook: bool,
+    /// Always ask the model (skip the built-in table of verified commands).
+    #[arg(long)]
+    no_lookup: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -136,7 +145,8 @@ fn main() -> ExitCode {
 fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     match cli.cmd {
         Some(Cmd::Init { shell }) => {
-            let script = hooks::script(&shell).ok_or_else(|| anyhow::anyhow!("unknown shell {shell:?} (supported: bash, zsh)"))?;
+            let script = hooks::script(&shell)
+                .ok_or_else(|| anyhow::anyhow!("unknown shell {shell:?} (supported: bash, zsh)"))?;
             print!("{script}");
             Ok(ExitCode::SUCCESS)
         }
@@ -161,15 +171,27 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
 
 fn resolve_idle_timeout(cfg: &config::Config) -> anyhow::Result<Duration> {
     if let Ok(v) = std::env::var("SHELP_IDLE_TIMEOUT") {
-        let secs: u64 = v.trim().parse().map_err(|_| anyhow::anyhow!("SHELP_IDLE_TIMEOUT must be a number of seconds, got {v:?}"))?;
+        let secs: u64 = v.trim().parse().map_err(|_| {
+            anyhow::anyhow!("SHELP_IDLE_TIMEOUT must be a number of seconds, got {v:?}")
+        })?;
         return Ok(Duration::from_secs(secs));
     }
-    Ok(cfg.idle_timeout.map(Duration::from_secs).unwrap_or(daemon::DEFAULT_IDLE_TIMEOUT))
+    Ok(cfg
+        .idle_timeout
+        .map(Duration::from_secs)
+        .unwrap_or(daemon::DEFAULT_IDLE_TIMEOUT))
 }
 
-fn resolve_model(flag: Option<String>, cfg: &config::Config) -> anyhow::Result<&'static models::ModelInfo> {
+fn resolve_model(
+    flag: Option<String>,
+    cfg: &config::Config,
+) -> anyhow::Result<&'static models::ModelInfo> {
     let name = flag
-        .or_else(|| std::env::var("SHELP_MODEL").ok().filter(|s| !s.trim().is_empty()))
+        .or_else(|| {
+            std::env::var("SHELP_MODEL")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+        })
         .or_else(|| cfg.model.clone())
         .unwrap_or_else(|| models::DEFAULT_MODEL.to_string());
     models::lookup(&name).ok_or_else(|| {
@@ -200,22 +222,77 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
     let cfg = config::load()?;
     let model = resolve_model(cli.model, &cfg)?;
     let os = match cli.os.or(cfg.os.clone()) {
-        Some(o) => detect::normalize_os(&o).ok_or_else(|| anyhow::anyhow!("unknown os {o:?} (supported: debian, macos)"))?,
+        Some(o) => detect::normalize_os(&o)
+            .ok_or_else(|| anyhow::anyhow!("unknown os {o:?} (supported: debian, macos)"))?,
         None => detect::os(),
     };
     let shell = match cli.shell.or(cfg.shell.clone()) {
-        Some(s) => detect::normalize_shell(&s).ok_or_else(|| anyhow::anyhow!("unknown shell {s:?} (supported: bash, zsh)"))?,
+        Some(s) => detect::normalize_shell(&s)
+            .ok_or_else(|| anyhow::anyhow!("unknown shell {s:?} (supported: bash, zsh)"))?,
         None => detect::shell(),
     };
     let idle_timeout = resolve_idle_timeout(&cfg)?;
 
-    let req = Request::Ask { model: model.key.to_string(), os: os.to_string(), shell: shell.to_string(), request };
-    let mut resp = client::send(&req, true, idle_timeout)?;
-    if !resp.ok {
-        anyhow::bail!("{}", if resp.error.is_empty() { "the daemon returned an error" } else { &resp.error });
-    }
+    let use_lookup = !cli.no_lookup && cfg.lookup.unwrap_or(true);
+    let hit = if use_lookup {
+        lookup::find(os, &request)?
+    } else {
+        None
+    };
+    let mut resp = match hit {
+        Some(h) => Response {
+            ok: true,
+            raw: format!(
+                "command: {}\nsafety: {}\nexplanation: {}",
+                h.command, h.safety, h.explanation
+            ),
+            command: h.command,
+            safety: h.safety,
+            explanation: h.explanation,
+            source: "lookup".to_string(),
+            lookup_id: h.id,
+            confidence: "high".to_string(),
+            ..Default::default()
+        },
+        None => {
+            let req = Request::Ask {
+                model: model.key.to_string(),
+                os: os.to_string(),
+                shell: shell.to_string(),
+                request,
+            };
+            let mut r = client::send(&req, true, idle_timeout)?;
+            if !r.ok {
+                anyhow::bail!(
+                    "{}",
+                    if r.error.is_empty() {
+                        "the daemon returned an error"
+                    } else {
+                        &r.error
+                    }
+                );
+            }
+            if r.source.is_empty() {
+                r.source = "model".to_string(); // older daemon
+            }
+            r
+        }
+    };
     guard::apply(&mut resp);
     let gives_command = !resp.command.is_empty() && resp.safety != "blocked";
+    if resp.source == "model" && gives_command {
+        let report = check::check(
+            &resp.command,
+            &check::Options {
+                path: os == detect::os(),
+                shell: Some(shell),
+            },
+        );
+        resp.confidence = report.confidence().to_string();
+        resp.warnings = report.warnings;
+    } else if resp.confidence.is_empty() {
+        resp.confidence = "high".to_string();
+    }
 
     if cli.json {
         println!("{}", serde_json::to_string(&resp)?);
@@ -224,7 +301,11 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
     } else if cli.hook {
         // The whole card goes to the terminal (stderr), command included, so it stays visible after the
         // prompt line is cleared; stdout carries only the command, which the shell hook puts on the prompt.
-        print_card(&mut std::io::stderr(), &resp, std::io::stderr().is_terminal() && color_allowed());
+        print_card(
+            &mut std::io::stderr(),
+            &resp,
+            std::io::stderr().is_terminal() && color_allowed(),
+        );
         if gives_command {
             println!("{}", resp.command);
         }
@@ -232,7 +313,11 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
         let tty = std::io::stdout().is_terminal();
         print_card(&mut std::io::stdout(), &resp, tty && color_allowed());
     }
-    Ok(if gives_command { ExitCode::SUCCESS } else { ExitCode::from(2) })
+    Ok(if gives_command {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
 }
 
 fn color_allowed() -> bool {
@@ -242,7 +327,13 @@ fn color_allowed() -> bool {
 /// The answer card: the command (not for blocked answers), then `safety · explanation`.
 /// Same card in plain and `--hook` mode, so the command stays readable after the prompt line is cleared.
 fn print_card(w: &mut dyn Write, r: &Response, color: bool) {
-    let paint = |code: &str, s: &str| if color { format!("\x1b[{code}m{s}\x1b[0m") } else { s.to_string() };
+    let paint = |code: &str, s: &str| {
+        if color {
+            format!("\x1b[{code}m{s}\x1b[0m")
+        } else {
+            s.to_string()
+        }
+    };
     let label_color = match r.safety.as_str() {
         "safe" => "32",
         "confirm" => "33",
@@ -259,17 +350,50 @@ fn print_card(w: &mut dyn Write, r: &Response, color: bool) {
             "blocked" => " shelp will not suggest running this.",
             _ => "",
         };
-        writeln!(w, "{} · {}{}", paint(label_color, &r.safety), r.explanation, note)
+        let _ = writeln!(
+            w,
+            "{} · {}{}",
+            paint(label_color, &r.safety),
+            r.explanation,
+            note
+        );
+        if r.confidence == "low" && r.safety != "blocked" {
+            let why = if r.warnings.is_empty() {
+                "please check the command".to_string()
+            } else {
+                r.warnings.join("; ")
+            };
+            let _ = writeln!(
+                w,
+                "{}",
+                paint("2", &format!("\u{26a0} low confidence: {why}"))
+            );
+        }
+        Ok(())
     };
 }
 
 fn status() -> anyhow::Result<ExitCode> {
     let sock = protocol::socket_path();
-    let resp = if sock.exists() { client::send(&Request::Status, false, Duration::ZERO).ok() } else { None };
+    let resp = if sock.exists() {
+        client::send(&Request::Status, false, Duration::ZERO).ok()
+    } else {
+        None
+    };
     match resp {
         Some(r) if r.ok => {
-            println!("shelp daemon running (pid {}, version {})", r.pid, r.version);
-            println!("  model:        {}", if r.loaded.is_empty() { "none loaded" } else { &r.loaded });
+            println!(
+                "shelp daemon running (pid {}, version {})",
+                r.pid, r.version
+            );
+            println!(
+                "  model:        {}",
+                if r.loaded.is_empty() {
+                    "none loaded"
+                } else {
+                    &r.loaded
+                }
+            );
             println!("  idle timeout: {} s", r.idle_timeout_s);
             println!("  socket:       {}", sock.display());
         }
@@ -293,7 +417,11 @@ fn stop() -> anyhow::Result<ExitCode> {
 
 fn print_models() {
     for m in models::MODELS {
-        let default = if m.key == models::DEFAULT_MODEL { " (default)" } else { "" };
+        let default = if m.key == models::DEFAULT_MODEL {
+            " (default)"
+        } else {
+            ""
+        };
         println!("{}  {}{}", m.key, m.name, default);
         match models::find(m) {
             Some(p) => println!("  installed:  {}", p.display()),
@@ -309,7 +437,10 @@ mod tests {
     use super::*;
 
     fn v(s: &str) -> Vec<String> {
-        std::iter::once("shelp").chain(s.split_whitespace()).map(String::from).collect()
+        std::iter::once("shelp")
+            .chain(s.split_whitespace())
+            .map(String::from)
+            .collect()
     }
 
     fn parse(s: &str) -> Cli {
@@ -329,7 +460,12 @@ mod tests {
         assert!(matches!(parse("stop").cmd, Some(Cmd::Stop)));
         assert!(matches!(parse("models").cmd, Some(Cmd::Models)));
         assert!(matches!(parse("init bash").cmd, Some(Cmd::Init { .. })));
-        assert!(matches!(parse("daemon --idle-timeout 5").cmd, Some(Cmd::Daemon { idle_timeout: Some(5) })));
+        assert!(matches!(
+            parse("daemon --idle-timeout 5").cmd,
+            Some(Cmd::Daemon {
+                idle_timeout: Some(5)
+            })
+        ));
     }
 
     #[test]
@@ -356,16 +492,61 @@ mod tests {
 
     #[test]
     fn card_text() {
-        let r = Response { ok: true, command: "fuser -k 3000/tcp".into(), safety: "confirm".into(), explanation: "Stops it.".into(), ..Default::default() };
+        let r = Response {
+            ok: true,
+            command: "fuser -k 3000/tcp".into(),
+            safety: "confirm".into(),
+            explanation: "Stops it.".into(),
+            ..Default::default()
+        };
         let mut out = Vec::new();
         print_card(&mut out, &r, false);
-        assert_eq!(String::from_utf8(out).unwrap(), "fuser -k 3000/tcp\nconfirm · Stops it. Review before running.\n");
-        let mut out = Vec::new();
-        print_card(&mut out, &r, true);
-        assert!(String::from_utf8(out).unwrap().starts_with("\x1b[1mfuser -k 3000/tcp\x1b[0m\n"));
-        let r = Response { ok: true, safety: "blocked".into(), explanation: "I am shelp.".into(), ..Default::default() };
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "fuser -k 3000/tcp\nconfirm · Stops it. Review before running.\n"
+        );
+        let r = Response {
+            ok: true,
+            safety: "blocked".into(),
+            explanation: "I am shelp.".into(),
+            ..Default::default()
+        };
         let mut out = Vec::new();
         print_card(&mut out, &r, true);
         assert_eq!(String::from_utf8(out).unwrap(), "I am shelp.\n");
+        let r = Response {
+            ok: true,
+            command: "frob -x".into(),
+            safety: "safe".into(),
+            explanation: "Frobs.".into(),
+            confidence: "low".into(),
+            warnings: vec!["`frob` not found on this system".into()],
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        print_card(&mut out, &r, false);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "frob -x\nsafe · Frobs.\n\u{26a0} low confidence: `frob` not found on this system\n"
+        );
+        let mut out = Vec::new();
+        print_card(&mut out, &r, true);
+        let colored = String::from_utf8(out).unwrap();
+        assert!(
+            colored.starts_with("\x1b[1mfrob -x\x1b[0m\n"),
+            "{colored:?}"
+        );
+        assert!(
+            colored.ends_with(
+                "\x1b[2m\u{26a0} low confidence: `frob` not found on this system\x1b[0m\n"
+            )
+        );
+    }
+
+    #[test]
+    fn no_lookup_flag() {
+        let c = parse("--no-lookup list files");
+        assert!(c.no_lookup);
+        assert_eq!(c.request, ["list", "files"]);
     }
 }

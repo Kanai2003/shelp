@@ -3,12 +3,20 @@
 
 /// "macos" on macOS, "debian" on every other system (any Linux).
 pub fn os() -> &'static str {
-    if cfg!(target_os = "macos") { "macos" } else { "debian" }
+    if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "debian"
+    }
 }
 
 /// Default shell when detection finds neither zsh nor bash.
 pub fn default_shell() -> &'static str {
-    if cfg!(target_os = "macos") { "zsh" } else { "bash" }
+    if cfg!(target_os = "macos") {
+        "zsh"
+    } else {
+        "bash"
+    }
 }
 
 /// Accepts user spellings of an OS ("linux", "ubuntu", "mac", ...).
@@ -50,7 +58,9 @@ fn shell_from(shell_env: Option<&str>, parent: Option<&str>) -> &'static str {
 #[cfg(target_os = "linux")]
 fn parent_comm() -> Option<String> {
     let ppid = std::os::unix::process::parent_id();
-    std::fs::read_to_string(format!("/proc/{ppid}/comm")).ok().map(|s| s.trim().to_string())
+    std::fs::read_to_string(format!("/proc/{ppid}/comm"))
+        .ok()
+        .map(|s| s.trim().to_string())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -87,7 +97,10 @@ mod tests {
         assert_eq!(shell_from(Some("/bin/zsh"), Some("bash")), "zsh");
         assert_eq!(shell_from(Some("/usr/bin/fish"), Some("bash")), "bash");
         assert_eq!(shell_from(None, Some("zsh")), "zsh");
-        assert_eq!(shell_from(Some("/usr/bin/fish"), Some("fish")), default_shell());
+        assert_eq!(
+            shell_from(Some("/usr/bin/fish"), Some("fish")),
+            default_shell()
+        );
         assert_eq!(shell_from(None, None), default_shell());
     }
 

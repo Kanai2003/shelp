@@ -1,3 +1,4 @@
 /target
 /.dev-env.sh
 /dist
+/data/lookup_holdout.jsonl

@@ -16,6 +16,30 @@ Rust only on users' machines. One binary `shelp`; it is both the CLI and the dae
 | config.rs | cli | ~/.config/shelp/config.toml ($XDG_CONFIG_HOME): model, idle_timeout, os, shell |
 | guard.rs | cli | port of dataset/prepare.py CONFIRM_MARKERS: raise "safe" to "confirm" when a risky pattern matches |
 | hooks.rs + shell/shelp.bash, shell/shelp.zsh | cli | `shelp init bash|zsh` prints the hook (include_str!) |
+| lookup.rs + lookup_norm.rs | lookup | verified lookup table matched client-side BEFORE the model (no daemon, no model file needed on a hit) |
+| check.rs | lookup | confidence check of model answers: program on PATH, `bash/zsh -n`, flag/subcommand allowlists |
+
+## Lookup table (v2)
+- Source: `data/lookup.json`, built by `scripts/build-lookup.py` from `dataset/v2/catalog/*.jsonl`
+  (only `common=true` and non-empty `verified`; fallback `data/seed_catalog.jsonl`, made by
+  `scripts/make-seed-catalog.py` from hand-picked v1 seed tasks, verified="manual"). Rebuild and commit
+  `data/lookup.json` when the catalog changes.
+- `build.rs` compiles it with `lookup_norm::compile` (same normaliser as runtime) into `$OUT_DIR/lookup.pre`,
+  embedded with include_str!: per OS, entry and phrasing lines plus sorted `key\tvalue` index sections
+  (exact, word-set, ordered-template anchors, fuzzy inverted index, df) that are binary-searched in place,
+  so nothing is indexed at startup (~0.3 ms to first answer). `SHELP_LOOKUP_FILE=<lookup.json>` replaces
+  the table at runtime (tests); it goes through the same compiler (slower: ~0.2 s for the full table).
+- Matching (lookup.rs): normalise (lowercase, fillers like "how do I"/"please" dropped, plurals stemmed, a few
+  synonyms), then exact phrase → same content words → ordered slot template → fuzzy (IDF-weighted Jaccard
+  >= 0.80, margin 0.10, polarity words must agree, no unknown extra words). Negations ("don't", "without",
+  "except") only take an exact match. Slots: num / arg (path, host; optional extension list, `arg:tar.gz,tgz`) /
+  word (plain name) / any (word or path); values must be shell-safe, never start with `-`, never generic words;
+  a template is applied only when every slot is filled. Ambiguous candidates (different commands) → model.
+- CLI: on by default; `--no-lookup` or config `lookup = false` always asks the model.
+- Response fields (protocol.rs, serde defaults so old daemons parse): `source` "lookup"|"model",
+  `lookup_id`, `confidence` "high"|"low", `warnings` [..]. Lookup hits are "high". Model answers are checked
+  client-side (check.rs); low confidence adds a dim `⚠ low confidence: ...` line to the card (stderr in hook
+  mode). Exit codes and hook behaviour unchanged.
 
 ## Model files
 - GGUF names: shelp-g270.gguf, shelp-s135.gguf (release asset names too).
@@ -47,9 +71,10 @@ Rust only on users' machines. One binary `shelp`; it is both the CLI and the dae
 app/ (this crate), packaging/ (deb/, homebrew-tap/, macos/, install.sh), .github/workflows/,
 dataset/, training/, eval/, models/ (Modelfiles, model cards, download.sh; *.gguf gitignored).
 
-## GitHub (do not push; names only)
-- org `shelp-cli` (the name `shelp` is taken on GitHub), repo https://github.com/shelp-cli/shelp, tap repo https://github.com/shelp-cli/homebrew-tap
-  (`brew tap shelp-cli/tap && brew install shelp`). No personal names in user-typed commands or URLs.
+## GitHub
+- home: https://github.com/Kanai2003/shelp (releases, issues, security reports). Homebrew tap repo
+  https://github.com/Kanai2003/homebrew-tap (`brew tap kanai2003/tap && brew install shelp`); macOS package id
+  `io.github.kanai2003.shelp`. The release workflow only runs in the home repository (owner guard), never on forks.
 - release `v0.1.0` assets (stable names, so .../releases/latest/download/<name> works):
   shelp_amd64.deb, shelp_arm64.deb, shelp-model-g270_all.deb, shelp-model-s135_all.deb,
   shelp-macos-arm64.tar.gz, SHA256SUMS.

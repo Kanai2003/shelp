@@ -44,13 +44,23 @@ pub fn user_message(os: &str, shell: &str, request: &str) -> String {
 /// Full prompt text, up to and including the assistant/model turn header.
 /// BOS is NOT included: the engine adds it when the GGUF says so
 /// (`tokenizer.ggml.add_bos_token`), exactly as Ollama and training do.
-pub fn render(format: ChatFormat, style: PromptStyle, os: &str, shell: &str, request: &str) -> String {
+pub fn render(
+    format: ChatFormat,
+    style: PromptStyle,
+    os: &str,
+    shell: &str,
+    request: &str,
+) -> String {
     let user = user_message(os, shell, request.trim());
     if style == PromptStyle::V2 {
         // shelp-dataset-v2 / notebooks/v2/shelp_g270_lora_v2: one user turn, no system prompt.
         return match format {
-            ChatFormat::ChatMl => format!("<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"),
-            ChatFormat::Gemma => format!("<start_of_turn>user\n{user}<end_of_turn>\n<start_of_turn>model\n"),
+            ChatFormat::ChatMl => {
+                format!("<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n")
+            }
+            ChatFormat::Gemma => {
+                format!("<start_of_turn>user\n{user}<end_of_turn>\n<start_of_turn>model\n")
+            }
         };
     }
     match format {
@@ -77,7 +87,9 @@ pub struct Answer {
 pub fn parse_answer(text: &str) -> Answer {
     let mut a = Answer::default();
     for line in text.trim().lines() {
-        let Some((key, value)) = line.split_once(':') else { continue };
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
         let slot = match key.trim().to_ascii_lowercase().as_str() {
             "command" => &mut a.command,
             "safety" => &mut a.safety,
@@ -100,25 +112,43 @@ mod tests {
 
     #[test]
     fn gemma_layout_matches_training() {
-        let p = render(ChatFormat::Gemma, PromptStyle::V1, "debian", "bash", "what is my ip address");
+        let p = render(
+            ChatFormat::Gemma,
+            PromptStyle::V1,
+            "debian",
+            "bash",
+            "what is my ip address",
+        );
         assert_eq!(
             p,
-            format!("<start_of_turn>user\n{SYSTEM_PROMPT}\n\nos: debian\nshell: bash\nrequest: what is my ip address<end_of_turn>\n<start_of_turn>model\n")
+            format!(
+                "<start_of_turn>user\n{SYSTEM_PROMPT}\n\nos: debian\nshell: bash\nrequest: what is my ip address<end_of_turn>\n<start_of_turn>model\n"
+            )
         );
     }
 
     #[test]
     fn chatml_layout_matches_training() {
-        let p = render(ChatFormat::ChatMl, PromptStyle::V1, "macos", "zsh", "kill the process on port 3000");
+        let p = render(
+            ChatFormat::ChatMl,
+            PromptStyle::V1,
+            "macos",
+            "zsh",
+            "kill the process on port 3000",
+        );
         assert_eq!(
             p,
-            format!("<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n<|im_start|>user\nos: macos\nshell: zsh\nrequest: kill the process on port 3000<|im_end|>\n<|im_start|>assistant\n")
+            format!(
+                "<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n<|im_start|>user\nos: macos\nshell: zsh\nrequest: kill the process on port 3000<|im_end|>\n<|im_start|>assistant\n"
+            )
         );
     }
 
     #[test]
     fn parse_first_value_wins_and_colons_in_command_survive() {
-        let a = parse_answer("command: lsof -ti tcp:3000 | xargs kill\nsafety: confirm\nexplanation: Stops it.\ncommand: other");
+        let a = parse_answer(
+            "command: lsof -ti tcp:3000 | xargs kill\nsafety: confirm\nexplanation: Stops it.\ncommand: other",
+        );
         assert_eq!(a.command, "lsof -ti tcp:3000 | xargs kill");
         assert_eq!(a.safety, "confirm");
         assert_eq!(a.explanation, "Stops it.");
@@ -127,17 +157,35 @@ mod tests {
     #[test]
     fn v2_gemma_layout_has_no_system_prompt() {
         assert_eq!(
-            render(ChatFormat::Gemma, PromptStyle::V2, "debian", "bash", " what is my ip address "),
+            render(
+                ChatFormat::Gemma,
+                PromptStyle::V2,
+                "debian",
+                "bash",
+                " what is my ip address "
+            ),
             "<start_of_turn>user\nos: debian\nshell: bash\nrequest: what is my ip address<end_of_turn>\n<start_of_turn>model\n"
         );
     }
 
     #[test]
     fn parse_v2_answers() {
-        let a = parse_answer("command: find . -type f -size +100M\nsafety: safe\nexplain: Lists big files.\nalt: du -ah . | sort -rh | head  # sizes too");
-        assert_eq!((a.command.as_str(), a.safety.as_str(), a.explanation.as_str()), ("find . -type f -size +100M", "safe", "Lists big files."));
+        let a = parse_answer(
+            "command: find . -type f -size +100M\nsafety: safe\nexplain: Lists big files.\nalt: du -ah . | sort -rh | head  # sizes too",
+        );
+        assert_eq!(
+            (
+                a.command.as_str(),
+                a.safety.as_str(),
+                a.explanation.as_str()
+            ),
+            ("find . -type f -size +100M", "safe", "Lists big files.")
+        );
         let a = parse_answer("command: none\nsafety: none\nexplain: I'm shelp, made by Kanai.");
-        assert_eq!((a.command.as_str(), a.explanation.as_str()), ("", "I'm shelp, made by Kanai."));
+        assert_eq!(
+            (a.command.as_str(), a.explanation.as_str()),
+            ("", "I'm shelp, made by Kanai.")
+        );
     }
 
     #[test]

@@ -20,7 +20,10 @@ pub fn send(req: &Request, autostart: bool, idle_timeout: Duration) -> anyhow::R
     let stream = match UnixStream::connect(&sock) {
         Ok(s) => s,
         Err(e) if !autostart => {
-            return Err(anyhow::anyhow!("shelp daemon is not running ({}: {e})", sock.display()));
+            return Err(anyhow::anyhow!(
+                "shelp daemon is not running ({}: {e})",
+                sock.display()
+            ));
         }
         Err(_) => start_daemon(idle_timeout)?,
     };
@@ -32,9 +35,13 @@ fn exchange(stream: UnixStream, req: &Request) -> anyhow::Result<Response> {
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     let mut line = serde_json::to_string(req)?;
     line.push('\n');
-    (&stream).write_all(line.as_bytes()).context("sending request to shelp daemon")?;
+    (&stream)
+        .write_all(line.as_bytes())
+        .context("sending request to shelp daemon")?;
     let mut reply = String::new();
-    BufReader::new(&stream).read_line(&mut reply).context("reading reply from shelp daemon")?;
+    BufReader::new(&stream)
+        .read_line(&mut reply)
+        .context("reading reply from shelp daemon")?;
     if reply.trim().is_empty() {
         anyhow::bail!("shelp daemon closed the connection without answering");
     }
@@ -75,10 +82,17 @@ fn start_daemon(idle_timeout: Duration) -> anyhow::Result<UnixStream> {
         if let Ok(Some(status)) = child.try_wait()
             && !status.success()
         {
-            anyhow::bail!("shelp daemon failed to start ({status}); see {}", daemon::log_path(&dir).display());
+            anyhow::bail!(
+                "shelp daemon failed to start ({status}); see {}",
+                daemon::log_path(&dir).display()
+            );
         }
         if t0.elapsed() > START_TIMEOUT {
-            anyhow::bail!("shelp daemon did not start within {}s; see {}", START_TIMEOUT.as_secs(), daemon::log_path(&dir).display());
+            anyhow::bail!(
+                "shelp daemon did not start within {}s; see {}",
+                START_TIMEOUT.as_secs(),
+                daemon::log_path(&dir).display()
+            );
         }
         std::thread::sleep(Duration::from_millis(20));
     }

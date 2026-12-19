@@ -43,7 +43,11 @@ pub fn run(opts: DaemonOptions) -> anyhow::Result<()> {
     let sock = protocol::socket_path();
 
     // One daemon per runtime dir: hold an exclusive lock for our whole lifetime.
-    let lock = OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("daemon.lock"))?;
+    let lock = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("daemon.lock"))?;
     if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
         return Ok(()); // another daemon is running or starting
     }
@@ -56,10 +60,16 @@ pub fn run(opts: DaemonOptions) -> anyhow::Result<()> {
     let listener = UnixListener::bind(&sock)?;
     fs::set_permissions(&sock, fs::Permissions::from_mode(0o600))?;
     let ino = fs::metadata(&sock)?.ino();
-    let _cleanup = SocketCleanup { path: sock.clone(), ino };
+    let _cleanup = SocketCleanup {
+        path: sock.clone(),
+        ino,
+    };
     let _ = fs::write(dir.join("daemon.pid"), format!("{}\n", std::process::id()));
 
-    let mut daemon = Daemon { engine: None, idle_timeout: opts.idle_timeout };
+    let mut daemon = Daemon {
+        engine: None,
+        idle_timeout: opts.idle_timeout,
+    };
     let mut last = Instant::now();
     loop {
         let remaining = opts.idle_timeout.saturating_sub(last.elapsed());
@@ -94,7 +104,10 @@ struct SocketCleanup {
 
 impl Drop for SocketCleanup {
     fn drop(&mut self) {
-        if fs::metadata(&self.path).map(|m| m.ino() == self.ino).unwrap_or(false) {
+        if fs::metadata(&self.path)
+            .map(|m| m.ino() == self.ino)
+            .unwrap_or(false)
+        {
             let _ = fs::remove_file(&self.path);
         }
     }
@@ -102,7 +115,11 @@ impl Drop for SocketCleanup {
 
 /// poll(2) the listener; true if a connection is waiting.
 fn wait_readable(listener: &UnixListener, timeout: Duration) -> anyhow::Result<bool> {
-    let mut pfd = libc::pollfd { fd: listener.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+    let mut pfd = libc::pollfd {
+        fd: listener.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
     let ms = timeout.as_millis().clamp(1, 60_000) as libc::c_int;
     let r = unsafe { libc::poll(&mut pfd, 1, ms) };
     if r < 0 {
@@ -154,7 +171,11 @@ impl Daemon {
                     ok: true,
                     version: env!("CARGO_PKG_VERSION").to_string(),
                     pid: std::process::id(),
-                    loaded: self.engine.as_ref().map(|e| e.model().name.to_string()).unwrap_or_default(),
+                    loaded: self
+                        .engine
+                        .as_ref()
+                        .map(|e| e.model().name.to_string())
+                        .unwrap_or_default(),
                     idle_timeout_s: self.idle_timeout.as_secs(),
                     ..Default::default()
                 };
@@ -162,19 +183,38 @@ impl Daemon {
             }
             Request::Stop => {
                 self.engine = None;
-                (Response { ok: true, pid: std::process::id(), ..Default::default() }, true)
+                (
+                    Response {
+                        ok: true,
+                        pid: std::process::id(),
+                        ..Default::default()
+                    },
+                    true,
+                )
             }
-            Request::Ask { model, os, shell, request } => (self.ask(&model, &os, &shell, &request), false),
+            Request::Ask {
+                model,
+                os,
+                shell,
+                request,
+            } => (self.ask(&model, &os, &shell, &request), false),
         }
     }
 
     fn ask(&mut self, model: &str, os: &str, shell: &str, request: &str) -> Response {
         let Some(info) = models::lookup(model) else {
             let known: Vec<_> = models::MODELS.iter().map(|m| m.key).collect();
-            return Response::err(format!("unknown model {model:?} (known: {})", known.join(", ")));
+            return Response::err(format!(
+                "unknown model {model:?} (known: {})",
+                known.join(", ")
+            ));
         };
         let mut load_ms = 0;
-        if self.engine.as_ref().is_some_and(|e| e.model().key != info.key) {
+        if self
+            .engine
+            .as_ref()
+            .is_some_and(|e| e.model().key != info.key)
+        {
             self.engine = None; // free the old model before loading the new one
         }
         if self.engine.is_none() {
@@ -186,7 +226,9 @@ impl Daemon {
                     self.engine = Some(e);
                     load_ms = ms;
                 }
-                Err(e) => return Response::err(format!("failed to load {}: {e:#}", path.display())),
+                Err(e) => {
+                    return Response::err(format!("failed to load {}: {e:#}", path.display()));
+                }
             }
         }
         let eng = self.engine.as_mut().expect("engine loaded");
@@ -209,6 +251,7 @@ impl Daemon {
                     model: info.name.to_string(),
                     load_ms,
                     gen_ms: g.gen_ms,
+                    source: "model".to_string(),
                     ..Default::default()
                 }
             }
@@ -225,7 +268,9 @@ pub fn log_path(dir: &Path) -> PathBuf {
 /// Keep the log from growing forever: start over past this size.
 pub(crate) fn open_log(dir: &Path) -> std::io::Result<File> {
     let path = log_path(dir);
-    let big = fs::metadata(&path).map(|m| m.len() > 1 << 20).unwrap_or(false);
+    let big = fs::metadata(&path)
+        .map(|m| m.len() > 1 << 20)
+        .unwrap_or(false);
     let mut o = OpenOptions::new();
     o.create(true);
     if big {
@@ -253,7 +298,10 @@ mod tests {
     fn wait_socket(sock: &Path) {
         let t0 = Instant::now();
         while UnixStream::connect(sock).is_err() {
-            assert!(t0.elapsed() < Duration::from_secs(5), "daemon did not start");
+            assert!(
+                t0.elapsed() < Duration::from_secs(5),
+                "daemon did not start"
+            );
             std::thread::sleep(Duration::from_millis(10));
         }
     }
@@ -267,22 +315,36 @@ mod tests {
 
         // 1. Idle exit after ~1 s with no requests.
         let t0 = Instant::now();
-        let h = std::thread::spawn(|| run(DaemonOptions { idle_timeout: Duration::from_secs(1) }));
+        let h = std::thread::spawn(|| {
+            run(DaemonOptions {
+                idle_timeout: Duration::from_secs(1),
+            })
+        });
         wait_socket(&sock);
         let mode = fs::metadata(&rt).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o700);
         let mode = fs::metadata(&sock).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
         // A second daemon exits immediately.
-        run(DaemonOptions { idle_timeout: Duration::from_secs(1) }).unwrap();
+        run(DaemonOptions {
+            idle_timeout: Duration::from_secs(1),
+        })
+        .unwrap();
         h.join().unwrap().unwrap();
         let el = t0.elapsed();
-        assert!(el >= Duration::from_secs(1) && el < Duration::from_secs(3), "idle exit took {el:?}");
+        assert!(
+            el >= Duration::from_secs(1) && el < Duration::from_secs(3),
+            "idle exit took {el:?}"
+        );
         assert!(!sock.exists(), "socket removed on exit");
         assert!(client::send(&Request::Status, false, Duration::from_secs(1)).is_err());
 
         // 2. Status + Stop.
-        let h = std::thread::spawn(|| run(DaemonOptions { idle_timeout: Duration::from_secs(30) }));
+        let h = std::thread::spawn(|| {
+            run(DaemonOptions {
+                idle_timeout: Duration::from_secs(30),
+            })
+        });
         wait_socket(&sock);
         let st = client::send(&Request::Status, false, Duration::from_secs(30)).unwrap();
         assert!(st.ok);
@@ -291,7 +353,12 @@ mod tests {
         assert_eq!(st.loaded, "");
         assert_eq!(st.idle_timeout_s, 30);
         let bad = client::send(
-            &Request::Ask { model: "gpt".into(), os: "debian".into(), shell: "bash".into(), request: "ls".into() },
+            &Request::Ask {
+                model: "gpt".into(),
+                os: "debian".into(),
+                shell: "bash".into(),
+                request: "ls".into(),
+            },
             false,
             Duration::from_secs(30),
         )
@@ -304,7 +371,11 @@ mod tests {
 
         // 3. Stale socket file is replaced.
         fs::write(&sock, b"").unwrap();
-        let h = std::thread::spawn(|| run(DaemonOptions { idle_timeout: Duration::from_millis(300) }));
+        let h = std::thread::spawn(|| {
+            run(DaemonOptions {
+                idle_timeout: Duration::from_millis(300),
+            })
+        });
         h.join().unwrap().unwrap();
         assert!(!sock.exists());
 
@@ -325,11 +396,20 @@ mod tests {
             std::env::set_var("SHELP_MODEL_DIR", &dir);
         }
         let sock = protocol::socket_path();
-        let h = std::thread::spawn(|| run(DaemonOptions { idle_timeout: Duration::from_secs(60) }));
+        let h = std::thread::spawn(|| {
+            run(DaemonOptions {
+                idle_timeout: Duration::from_secs(60),
+            })
+        });
         wait_socket(&sock);
         let ask = |model: &str, os: &str, shell: &str, req: &str| {
             let r = client::send(
-                &Request::Ask { model: model.into(), os: os.into(), shell: shell.into(), request: req.into() },
+                &Request::Ask {
+                    model: model.into(),
+                    os: os.into(),
+                    shell: shell.into(),
+                    request: req.into(),
+                },
                 false,
                 Duration::from_secs(60),
             )
@@ -340,7 +420,10 @@ mod tests {
         let r = ask("g270", "debian", "bash", "what is my ip address");
         assert_eq!(r.command, "hostname -I");
         assert_eq!(r.safety, "safe");
-        assert_eq!(r.explanation, "Prints this computer's local network IP address.");
+        assert_eq!(
+            r.explanation,
+            "Prints this computer's local network IP address."
+        );
         assert_eq!(r.model, "shelp:g270");
         assert!(r.load_ms > 0);
         eprintln!("cold g270: load {} ms gen {} ms", r.load_ms, r.gen_ms);
@@ -359,7 +442,12 @@ mod tests {
         assert_eq!(st.loaded, "shelp:g270");
 
         // Switch models.
-        let r = ask("shelp:s135", "macos", "zsh", "kill the process on port 3000");
+        let r = ask(
+            "shelp:s135",
+            "macos",
+            "zsh",
+            "kill the process on port 3000",
+        );
         assert_eq!(r.model, "shelp:s135");
         assert!(r.load_ms > 0);
         assert_eq!(r.command, "lsof -ti tcp:3000 | xargs kill");
@@ -379,7 +467,11 @@ mod tests {
     fn rss_kb() -> u64 {
         fs::read_to_string("/proc/self/status")
             .ok()
-            .and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).map(|l| l.to_string()))
+            .and_then(|s| {
+                s.lines()
+                    .find(|l| l.starts_with("VmRSS:"))
+                    .map(|l| l.to_string())
+            })
             .and_then(|l| l.split_whitespace().nth(1).and_then(|v| v.parse().ok()))
             .unwrap_or(0)
     }
