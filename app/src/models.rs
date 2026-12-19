@@ -1,6 +1,6 @@
 //! The shelp model variants and where their GGUF files live.
 
-use crate::prompt::ChatFormat;
+use crate::prompt::{ChatFormat, PromptStyle};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub struct ModelInfo {
     /// Debian package that ships the file.
     pub deb_package: &'static str,
     pub chat_format: ChatFormat,
+    /// Which training recipe the prompt follows (v1 system prompt, or v2 without one).
+    pub style: PromptStyle,
     pub base_model: &'static str,
     pub license: &'static str,
 }
@@ -27,6 +29,7 @@ pub const MODELS: &[ModelInfo] = &[
         file: "shelp-g270.gguf",
         deb_package: "shelp-model-g270",
         chat_format: ChatFormat::Gemma,
+        style: PromptStyle::V1,
         base_model: "google/gemma-3-270m-it",
         license: "Gemma Terms of Use (https://ai.google.dev/gemma/terms)",
     },
@@ -36,8 +39,20 @@ pub const MODELS: &[ModelInfo] = &[
         file: "shelp-s135.gguf",
         deb_package: "shelp-model-s135",
         chat_format: ChatFormat::ChatMl,
+        style: PromptStyle::V1,
         base_model: "HuggingFaceTB/SmolLM2-135M-Instruct",
         license: "Apache-2.0",
+    },
+    ModelInfo {
+        // v2: LoRA on Gemma 3 270M, shelp-dataset-v2 (training/notebooks/v2/shelp_g270_lora_v2.ipynb).
+        key: "g270-v2",
+        name: "shelp:g270-v2",
+        file: "shelp-g270-v2.gguf",
+        deb_package: "shelp-model-g270-v2",
+        chat_format: ChatFormat::Gemma,
+        style: PromptStyle::V2,
+        base_model: "google/gemma-3-270m-it",
+        license: "Gemma Terms of Use (https://ai.google.dev/gemma/terms)",
     },
 ];
 
@@ -106,6 +121,8 @@ mod tests {
         assert_eq!(lookup("shelp:S135").unwrap().key, "s135");
         assert_eq!(lookup("shelp-s135").unwrap().key, "s135");
         assert!(lookup("gpt").is_none());
+        assert_eq!(lookup("shelp:g270-v2").unwrap().style, PromptStyle::V2);
+        assert_eq!(lookup("shelp-g270-v2").unwrap().file, "shelp-g270-v2.gguf");
         assert_eq!(lookup(DEFAULT_MODEL).unwrap().chat_format, ChatFormat::Gemma);
     }
 

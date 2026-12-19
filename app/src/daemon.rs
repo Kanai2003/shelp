@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Tokens generated per answer at most.
-pub const MAX_TOKENS: usize = 128;
+pub const MAX_TOKENS: usize = 200; // v2 answers can carry up to 3 `alt:` lines
 /// Longest request line accepted.
 const MAX_REQUEST_BYTES: u64 = 64 * 1024;
 
@@ -190,7 +190,7 @@ impl Daemon {
             }
         }
         let eng = self.engine.as_mut().expect("engine loaded");
-        let text = prompt::render(info.chat_format, os, shell, request);
+        let text = prompt::render(info.chat_format, info.style, os, shell, request);
         match eng.generate(&text, MAX_TOKENS) {
             Ok(g) => {
                 if std::env::var_os("SHELP_DEBUG").is_some() {

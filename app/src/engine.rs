@@ -227,7 +227,7 @@ pub(crate) mod tests {
             let (mut eng, load_ms) = load(info, &path).unwrap();
             eprintln!("{key}: loaded in {load_ms} ms");
             for c in &cases {
-                let p = prompt::render(info.chat_format, c.os, c.shell, c.request);
+                let p = prompt::render(info.chat_format, info.style, c.os, c.shell, c.request);
                 let g = eng.generate(&p, 128).unwrap();
                 eprintln!("{key} {}/{} {:?}: {} toks, {} ms\n{}", c.os, c.shell, c.request, g.prompt_tokens, g.gen_ms, g.text);
                 if c.os == "debian" {
@@ -245,7 +245,7 @@ pub(crate) mod tests {
                 assert_eq!(a.safety, c.safety, "{key} {}/{}", c.os, c.shell);
             }
             // Warm latency.
-            let p = prompt::render(info.chat_format, "debian", "bash", IP);
+            let p = prompt::render(info.chat_format, info.style, "debian", "bash", IP);
             let mut total = 0;
             for _ in 0..5 {
                 total += eng.generate(&p, 128).unwrap().gen_ms;
