@@ -54,7 +54,7 @@ struct Cli {
     /// Print the model's raw text.
     #[arg(long, conflicts_with = "hook")]
     raw: bool,
-    /// For shell hooks: card on stderr, only the command on stdout.
+    /// For shell hooks: full card (command included) on stderr, only the command on stdout.
     #[arg(long)]
     hook: bool,
 }
@@ -222,13 +222,15 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
     } else if cli.raw {
         println!("{}", resp.raw.trim_end());
     } else if cli.hook {
-        print_card(&mut std::io::stderr(), &resp, std::io::stderr().is_terminal() && color_allowed(), false);
+        // The whole card goes to the terminal (stderr), command included, so it stays visible after the
+        // prompt line is cleared; stdout carries only the command, which the shell hook puts on the prompt.
+        print_card(&mut std::io::stderr(), &resp, std::io::stderr().is_terminal() && color_allowed());
         if gives_command {
             println!("{}", resp.command);
         }
     } else {
         let tty = std::io::stdout().is_terminal();
-        print_card(&mut std::io::stdout(), &resp, tty && color_allowed(), true);
+        print_card(&mut std::io::stdout(), &resp, tty && color_allowed());
     }
     Ok(if gives_command { ExitCode::SUCCESS } else { ExitCode::from(2) })
 }
@@ -237,9 +239,9 @@ fn color_allowed() -> bool {
     std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty())
 }
 
-/// The answer card: the command, then `safety · explanation`.
-/// `show_command` is false in hook mode, where the command goes onto the prompt instead.
-fn print_card(w: &mut dyn Write, r: &Response, color: bool, show_command: bool) {
+/// The answer card: the command (not for blocked answers), then `safety · explanation`.
+/// Same card in plain and `--hook` mode, so the command stays readable after the prompt line is cleared.
+fn print_card(w: &mut dyn Write, r: &Response, color: bool) {
     let paint = |code: &str, s: &str| if color { format!("\x1b[{code}m{s}\x1b[0m") } else { s.to_string() };
     let label_color = match r.safety.as_str() {
         "safe" => "32",
@@ -249,7 +251,7 @@ fn print_card(w: &mut dyn Write, r: &Response, color: bool, show_command: bool) 
     let _ = if r.command.is_empty() {
         writeln!(w, "{}", r.explanation)
     } else {
-        if show_command && r.safety != "blocked" {
+        if r.safety != "blocked" {
             let _ = writeln!(w, "{}", paint("1", &r.command));
         }
         let note = match r.safety.as_str() {
@@ -356,11 +358,14 @@ mod tests {
     fn card_text() {
         let r = Response { ok: true, command: "fuser -k 3000/tcp".into(), safety: "confirm".into(), explanation: "Stops it.".into(), ..Default::default() };
         let mut out = Vec::new();
-        print_card(&mut out, &r, false, true);
+        print_card(&mut out, &r, false);
         assert_eq!(String::from_utf8(out).unwrap(), "fuser -k 3000/tcp\nconfirm · Stops it. Review before running.\n");
+        let mut out = Vec::new();
+        print_card(&mut out, &r, true);
+        assert!(String::from_utf8(out).unwrap().starts_with("\x1b[1mfuser -k 3000/tcp\x1b[0m\n"));
         let r = Response { ok: true, safety: "blocked".into(), explanation: "I am shelp.".into(), ..Default::default() };
         let mut out = Vec::new();
-        print_card(&mut out, &r, true, true);
+        print_card(&mut out, &r, true);
         assert_eq!(String::from_utf8(out).unwrap(), "I am shelp.\n");
     }
 }

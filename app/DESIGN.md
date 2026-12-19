@@ -36,7 +36,8 @@ Rust only on users' machines. One binary `shelp`; it is both the CLI and the dae
 - `shelp <request words...>`  answer card; `--model g270|s135`, `--os`, `--shell`, `--json`, `--raw`, `--hook`.
 - precedence: flag > env (SHELP_MODEL, SHELP_IDLE_TIMEOUT) > config file > default (g270, 300 s).
 - subcommands: `init <bash|zsh>`, `daemon [--idle-timeout SECS]`, `status`, `stop`, `models` (installed or not, paths). `shelp -- status` asks about "status".
-- card goes to stdout normally; with `--hook` the card goes to stderr and ONLY the command (or nothing) to stdout.
+- card goes to stdout normally; with `--hook` the same card (command line included) goes to stderr and ONLY the
+  command (or nothing) to stdout, so the command stays readable on screen after the prompt line is cleared.
 - exit: 0 command given, 2 no command (blocked / not a shell task), 1 error.
 - hook: shell function `shelp` runs `command shelp --hook --shell <bash|zsh> "$@"`, then puts the command on the
   next prompt line WITHOUT running it (zsh: print -z; bash: READLINE_LINE via bind -x on the DSR reply "\e[0n"

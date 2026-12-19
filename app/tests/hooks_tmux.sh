@@ -22,6 +22,7 @@ cat >"$work/bin/shelp" <<FAKE
 if [ "\${1-}" = init ]; then exec "$real" "\$@"; fi
 for a in "\$@"; do
   if [ "\$a" = --hook ]; then
+    echo "touch $sentinel" >&2
     echo "confirm · Creates the sentinel file. Review before running." >&2
     echo "touch $sentinel"
     exit 0
@@ -62,10 +63,23 @@ run_shell() { # shell name, start command
   [ $? -ne 0 ]; check "$name: no DSR reply garbage on screen" $?
   pane | grep -qF 'confirm · Creates the sentinel file.'
   check "$name: card shown" $?
+  pane | grep -qxF "touch $sentinel"
+  check "$name: card shows the command above the prompt" $?
   sleep 0.3
   [ ! -e "$sentinel" ]; check "$name: command NOT executed" $?
 
-  # the line is editable and runs only when the user presses Enter
+  # clearing the prompt line drops the command, but the card still shows it
+  t send-keys -t test C-u
+  sleep 0.2
+  [ "$(last_prompt_line)" = 'PROMPT>' ]; check "$name: Ctrl-U clears the prompt line" $?
+  pane | grep -qxF "touch $sentinel"
+  check "$name: command still readable after clearing the line" $?
+  [ ! -e "$sentinel" ]; check "$name: clearing does not execute" $?
+
+  # put it back (bash: history -s / zsh: print -s), then it runs only when the user presses Enter
+  t send-keys -t test Up
+  wait_for "PROMPT>touch $sentinel" 30
+  check "$name: command is in history (Up brings it back)" $?
   t send-keys -t test Enter
   for _ in $(seq 30); do [ -e "$sentinel" ] && break; sleep 0.1; done
   [ -e "$sentinel" ]; check "$name: runs after the user presses Enter" $?

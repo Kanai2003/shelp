@@ -142,8 +142,8 @@ eval "$(shelp init bash)"
 eval "$(shelp init zsh)"
 ```
 
-The hook wraps `shelp` in a shell function. The answer card is still shown, and the
-suggested command is **put on your next prompt line without being run**. Press Enter to run
+The hook wraps `shelp` in a shell function. The answer card is still shown, command included,
+and the suggested command is also **put on your next prompt line without being run**. Press Enter to run
 it, edit it first, or clear the line (Ctrl-U / Ctrl-C) to drop it. Without the hook, shelp
 just prints the card.
 
