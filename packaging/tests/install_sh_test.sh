@@ -84,16 +84,18 @@ mkdir -p "$REL" "$MOD" "$SRV/download/v0.0.9" "$SRV/latest"
 ln -s ../download/v0.1.0 "$SRV/latest/download"
 # Hugging Face layout: /hf/SHA256SUMS and /hf/shelp-<m>/shelp-<m>.gguf (symlinks into $MOD,
 # so edits of $MOD/SHA256SUMS below are what the server returns)
-mkdir -p "$SRV/hf/shelp-g270-v2" "$SRV/hf/shelp-s135"
+mkdir -p "$SRV/hf/shelp-g270-v2" "$SRV/hf/shelp-s135" "$SRV/hf/shelp-g270"
 ln -s ../models-flat/SHA256SUMS "$SRV/hf/SHA256SUMS"
 ln -s ../../models-flat/shelp-g270-v2.gguf "$SRV/hf/shelp-g270-v2/shelp-g270-v2.gguf"
 ln -s ../../models-flat/shelp-s135.gguf "$SRV/hf/shelp-s135/shelp-s135.gguf"
+ln -s ../../models-flat/shelp-g270.gguf "$SRV/hf/shelp-g270/shelp-g270.gguf"
 
 # dummy binary + debs (real .debs via dpkg-deb when available, else opaque bytes)
 FAKEBIN="$T/fake-shelp"
 printf '#!/bin/sh\necho "shelp 0.1.0"\n' > "$FAKEBIN"; chmod +x "$FAKEBIN"
 head -c 4096 /dev/urandom > "$MOD/shelp-g270-v2.gguf"
 head -c 2048 /dev/urandom > "$MOD/shelp-s135.gguf"
+head -c 3072 /dev/urandom > "$MOD/shelp-g270.gguf"
 build_deb() { # build_deb NAME ARCH OUTFILE FILES-SETUP-CMD
   local root="$T/debroot-$1"; mkdir -p "$root/DEBIAN"
   printf 'Package: %s\nVersion: 0.1.0\nArchitecture: %s\nMaintainer: shelp authors <noreply@example.invalid>\nDescription: test\n' "$1" "$2" > "$root/DEBIAN/control"
@@ -123,7 +125,7 @@ else
   tar -czf "$REL/shelp-macos-arm64.tar.gz" -C "$T/tb" shelp-0.1.0-macos-arm64
 fi
 (cd "$REL" && sha256sum ./*.deb shelp-macos-arm64.tar.gz | sed 's| \./| |' > SHA256SUMS)
-(cd "$MOD" && sha256sum shelp-g270-v2.gguf shelp-s135.gguf > SHA256SUMS)
+(cd "$MOD" && sha256sum shelp-g270-v2.gguf shelp-s135.gguf shelp-g270.gguf > SHA256SUMS)
 # v0.0.9: same files, but SHA256SUMS lies about the binary deb
 cp "$REL"/*.deb "$REL/shelp-macos-arm64.tar.gz" "$SRV/download/v0.0.9/"
 sed "s/^[0-9a-f]*\(  shelp_amd64.deb\)$/$(printf '0%.0s' $(seq 64))\1/" "$REL/SHA256SUMS" > "$SRV/download/v0.0.9/SHA256SUMS"
@@ -170,6 +172,28 @@ run_install apt-s135 "$S" "$T/h-s135" -- -y --with-s135; rc=$?
 check "apt s135: exit 0" [ $rc = 0 ]
 check "apt s135: three debs, arm64" has "$S/log" "apt install -y ./shelp_arm64.deb ./shelp-model-g270-v2_all.deb ./shelp-model-s135_all.deb"
 check "apt s135: latest URL used" grep -q "GET /latest/download/shelp_arm64.deb" "$T/http.log"
+
+# ---------- --model: choose the main model ----------
+S="$T/shim-m-s135"; make_shims "$S" Linux x86_64
+run_install apt-model-s135 "$S" "$T/h-m-s135" -- -y --version 0.1.0 --model s135; rc=$?
+check "--model s135: exit 0" [ $rc = 0 ]
+check "--model s135: s135 deb instead of g270-v2" has "$S/log" "apt install -y ./shelp_amd64.deb ./shelp-model-s135_all.deb"
+check "--model s135: g270-v2 deb not installed" bash -c "! grep -q 'shelp-model-g270-v2' '$S/log'"
+check "--model s135: config hint" has "$OUTF" 'model = "s135"'
+S="$T/shim-m-g270"; make_shims "$S" Linux x86_64
+run_install apt-model-g270 "$S" "$T/h-m-g270" -- -y --version 0.1.0 --model=shelp:g270; rc=$?
+check "--model g270: exit 0" [ $rc = 0 ]
+check "--model g270: g270-v2 deb (needed by shelp)" has "$S/log" "apt install -y ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb"
+check "--model g270: v1 file in ~/.local" cmp -s "$MOD/shelp-g270.gguf" "$T/h-m-g270/.local/share/shelp/models/shelp-g270.gguf"
+check "--model g270: config hint" has "$OUTF" 'model = "g270"'
+S="$T/shim-m-bad"; make_shims "$S" Linux x86_64
+run_install apt-model-bad "$S" "$T/h-m-bad" -- -y --model gpt; rc=$?
+check "--model gpt: usage error (exit 2)" [ $rc = 2 ]
+check "--model gpt: message" has "$OUTF" "unknown model: gpt"
+check "--model gpt: nothing run" [ ! -s "$S/log" ]
+S="$T/shim-m-dflt"; make_shims "$S" Linux x86_64
+run_install apt-model-default "$S" "$T/h-m-dflt" -- -y --version 0.1.0 --model g270-v2; rc=$?
+check "--model g270-v2: no config hint" bash -c "! grep -q 'model = ' '$OUTF'"
 
 # ---------- Linux apt, no tty, no -y: print the command ----------
 S="$T/shim-notty"; make_shims "$S" Linux x86_64
@@ -224,6 +248,20 @@ fi
   check "mac bad model sum: model not installed" [ ! -e "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf" ]
   cp "$T/msums.bak" "$MOD/SHA256SUMS"
 }
+
+# ---------- macOS arm64 without brew, --model s135 ----------
+S="$T/shim-mac-s135"; make_shims "$S" Darwin arm64
+XENV="SHELP_NO_BREW=1" run_install mac-s135 "$S" "$T/h-mac-s135" -- --model s135; rc=$?
+check "mac --model s135: exit 0" [ $rc = 0 ]
+check "mac --model s135: s135 installed" cmp -s "$MOD/shelp-s135.gguf" "$T/h-mac-s135/.local/share/shelp/models/shelp-s135.gguf"
+check "mac --model s135: g270-v2 not downloaded" [ ! -e "$T/h-mac-s135/.local/share/shelp/models/shelp-g270-v2.gguf" ]
+
+# ---------- macOS arm64 with brew, --model g270 ----------
+S="$T/shim-brew-g270"; make_shims "$S" Darwin arm64 with_brew
+run_install brew-g270 "$S" "$T/h-brew-g270" -- --model g270; rc=$?
+check "brew --model g270: exit 0" [ $rc = 0 ]
+check "brew --model g270: brew install" has "$S/log" "brew install shelp"
+check "brew --model g270: v1 file added" cmp -s "$MOD/shelp-g270.gguf" "$T/h-brew-g270/.local/share/shelp/models/shelp-g270.gguf"
 
 # ---------- macOS arm64 with brew ----------
 S="$T/shim-brew"; make_shims "$S" Darwin arm64 with_brew

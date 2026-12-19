@@ -47,6 +47,8 @@ class Shelp < Formula
         curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \\
           https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-s135/shelp-s135.gguf
         shelp --model s135 what is my ip address
+      The v1 model works the same way (shelp-g270/shelp-g270.gguf, --model g270).
+      Make one the default with model = "s135" in ~/.config/shelp/config.toml.
     EOS
   end
 

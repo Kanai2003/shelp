@@ -166,14 +166,43 @@ prompt line into a command in place.
   ```sh
   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
   ```
-- **Smaller model (s135):** on Debian/Ubuntu, `sudo apt install ./shelp-model-s135_all.deb`
-  (it can replace g270-v2 or sit next to it). On macOS:
+
+### Install with a specific model
+
+Every install path gives you **`shelp:g270-v2`** (latest, default) unless you pick another
+model. The choices are `g270-v2`, `s135` (about half the size, twice as fast) and `g270` (v1).
+Model files are on Hugging Face, [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp),
+one folder per model with its license files.
+
+- **Debian/Ubuntu packages:** install the model package you want together with shelp (any one
+  of them satisfies shelp's dependency; you can add more later):
+  ```sh
+  sudo apt install ./shelp_amd64.deb ./shelp-model-s135_all.deb                   # s135 only
+  sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb ./shelp-model-s135_all.deb  # both
+  ```
+- **install.sh:** pass `--model` (`--with-s135` adds s135 next to the main model):
+  ```sh
+  curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --model s135
+  curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --model g270
+  ```
+  `g270` (v1) has no package; install.sh puts its file in `~/.local/share/shelp/models` next to
+  g270-v2.
+- **macOS `.pkg` or Homebrew:** both bring g270-v2. Add another model with `models/download.sh`
+  or one `curl` (below).
+- **Any system, by hand:** put the file in `~/.local/share/shelp/models/` (one of the folders
+  shelp searches):
   ```sh
   mkdir -p ~/.local/share/shelp/models
   curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
     https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-s135/shelp-s135.gguf
+  # or, from a checkout of this repository (checks SHA256SUMS):
+  models/download.sh s135        # also: g270-v2 (default), g270, all
   ```
-  Then use `shelp --model s135 ...`, or set `model = "s135"` in the config file.
+
+**Choosing the model shelp uses** (highest priority first): `shelp --model s135 ...` for one
+request, `export SHELP_MODEL=s135`, or `model = "s135"` in `~/.config/shelp/config.toml`.
+With none of these, shelp uses g270-v2, or whichever model is installed if g270-v2 is not.
+`shelp models` lists what is installed.
 
 ## Usage
 

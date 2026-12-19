@@ -469,7 +469,7 @@ jobs:
           sudo installer -pkg shelp-macos-arm64.pkg -target /
           ```
 
-          Also available: Homebrew (`brew tap kanai2003/tap && brew install shelp`), and `install.sh` (`curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model. `shelp-macos-arm64.tar.gz` is the binary without a model, used by Homebrew.
+          Also available: Homebrew (`brew tap kanai2003/tap && brew install shelp`), and `install.sh` (`curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model: install it instead of (or with) the g270-v2 package, or run install.sh with `--model s135` (choices: `g270-v2` default, `s135`, `g270`). Select a model with `shelp --model`, `SHELP_MODEL` or `model = "..."` in `~/.config/shelp/config.toml`. Model files: https://huggingface.co/Kanai2003/shelp. `shelp-macos-arm64.tar.gz` is the binary without a model, used by Homebrew.
 
           Model weights: `shelp-model-g270-v2` (and the model in the .pkg) is a modified derivative of Gemma 3 270M. Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy. `shelp-model-s135` is derived from SmolLM2-135M-Instruct (Apache-2.0).
 

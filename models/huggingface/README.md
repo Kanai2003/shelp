@@ -53,8 +53,17 @@ This repository holds models under two licenses; each folder carries its own ter
 
 ## Use
 
-With shelp installed, nothing to do: the packages bring the default model. To add a model by
-hand:
+With shelp installed, nothing to do: every install path (`.deb`, macOS `.pkg`, Homebrew,
+`install.sh`) brings the latest model, `shelp-g270-v2`, as the default.
+
+**Install with a specific model.** Pick the model package on Debian/Ubuntu
+(`sudo apt install ./shelp_amd64.deb ./shelp-model-s135_all.deb`), pass `--model` to the
+installer (`curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --model s135`,
+choices `g270-v2`, `s135`, `g270`), or download a file from here into
+`~/.local/share/shelp/models/`. Then select it with `shelp --model s135 ...`,
+`export SHELP_MODEL=s135`, or `model = "s135"` in `~/.config/shelp/config.toml`.
+
+To add a model by hand:
 
 ```sh
 mkdir -p ~/.local/share/shelp/models

@@ -3,12 +3,18 @@
 #
 #   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
 #   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --with-s135 -y
+#   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --model s135
 #
 # NOTE FOR CI: this file must be uploaded as a release asset named `install.sh` on every
 # shelp release, so the .../releases/latest/download/install.sh URL above works.
 #
 # Options:
 #   --version X    install release vX (default: latest; env SHELP_VERSION)
+#   --model M      main model: g270-v2 (default, latest), s135 (smaller, faster) or g270 (v1)
+#                  (env SHELP_INSTALL_MODEL). s135 replaces g270-v2 in the packages; g270 has no
+#                  package, so it is downloaded into $SHELP_PREFIX/share/shelp/models next to g270-v2.
+#                  Any choice other than g270-v2: also set model = "M" in ~/.config/shelp/config.toml
+#                  (printed at the end) or use `shelp --model M`.
 #   --with-s135    also install the optional s135 model (env SHELP_WITH_S135=1)
 #   -y, --yes      do not ask before running sudo / apt (needed when there is no terminal)
 #   --dry-run      print what would be done; download and change nothing
@@ -39,6 +45,7 @@ BASE_URL="${SHELP_BASE_URL:-https://github.com/Kanai2003/shelp/releases}"
 BASE_URL="${BASE_URL%/}"
 VERSION="${SHELP_VERSION:-latest}"
 WITH_S135="${SHELP_WITH_S135:-0}"
+MODEL="${SHELP_INSTALL_MODEL:-g270-v2}"
 PREFIX="${SHELP_PREFIX:-$HOME/.local}"
 YES=0
 DRY=0
@@ -53,17 +60,33 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) [ $# -ge 2 ] || { info "--version needs a value"; exit 2; }; VERSION="$2"; shift 2 ;;
     --version=*) VERSION="${1#--version=}"; shift ;;
+    --model) [ $# -ge 2 ] || { info "--model needs a value"; exit 2; }; MODEL="$2"; shift 2 ;;
+    --model=*) MODEL="${1#--model=}"; shift ;;
     --with-s135) WITH_S135=1; shift ;;
     -y|--yes) YES=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help)
-      say "shelp installer: sh install.sh [--version X] [--with-s135] [-y] [--dry-run]"
+      say "shelp installer: sh install.sh [--version X] [--model g270-v2|s135|g270] [--with-s135] [-y] [--dry-run]"
       say "see the comment at the top of install.sh for details"
       exit 0 ;;
     *) info "unknown option: $1"; exit 2 ;;
   esac
 done
 case "$WITH_S135" in 1|yes|true) WITH_S135=1 ;; *) WITH_S135=0 ;; esac
+MODEL="${MODEL#shelp:}"; MODEL="${MODEL#shelp-}"
+case "$MODEL" in
+  g270-v2|s135|g270) ;;
+  *) info "unknown model: $MODEL (choose g270-v2, s135 or g270)"; exit 2 ;;
+esac
+[ "$MODEL" = s135 ] && WITH_S135=0   # s135 is already the main model
+
+# model_debs: the model packages to install with shelp (g270 has none: it rides on g270-v2).
+model_debs() {
+  if [ "$MODEL" = s135 ]; then printf '%s' "shelp-model-s135_all.deb"
+  else printf '%s' "shelp-model-g270-v2_all.deb"; fi
+  [ "$WITH_S135" = 1 ] && printf ' %s' "shelp-model-s135_all.deb"
+  return 0
+}
 
 if [ "$VERSION" = "latest" ]; then
   REL_URL="$BASE_URL/latest/download"
@@ -154,8 +177,7 @@ if [ "$(id -u)" != 0 ]; then SUDO="sudo"; fi
 # ---------- installers ----------
 
 install_apt() {
-  _debs="shelp_${ARCH}.deb shelp-model-g270-v2_all.deb"
-  [ "$WITH_S135" = 1 ] && _debs="$_debs shelp-model-s135_all.deb"
+  _debs="shelp_${ARCH}.deb $(model_debs)"
   mktmp
   download "$REL_URL/SHA256SUMS" "$TMP/SHA256SUMS"
   for _f in $_debs; do
@@ -187,8 +209,7 @@ install_deb_local() {
   have dpkg-deb || die "this Linux has neither apt nor dpkg-deb; not supported by the installer yet.
   Download shelp_${ARCH}.deb and shelp-model-g270-v2_all.deb from $BASE_URL
   and unpack them by hand (bin/shelp and share/shelp/models/shelp-g270-v2.gguf)."
-  _debs="shelp_${ARCH}.deb shelp-model-g270-v2_all.deb"
-  [ "$WITH_S135" = 1 ] && _debs="$_debs shelp-model-s135_all.deb"
+  _debs="shelp_${ARCH}.deb $(model_debs)"
   mktmp
   download "$REL_URL/SHA256SUMS" "$TMP/SHA256SUMS"
   for _f in $_debs; do
@@ -243,10 +264,10 @@ install_brew() {
     brew tap "$TAP" || die "brew tap failed"
     brew install shelp || die "brew install failed"
   fi
-  if [ "$WITH_S135" = 1 ]; then
-    mktmp
-    fetch_model shelp-s135.gguf
-  fi
+  if [ "$WITH_S135" = 1 ] || [ "$MODEL" != g270-v2 ]; then mktmp; fi
+  [ "$MODEL" != g270-v2 ] && fetch_model "shelp-$MODEL.gguf"
+  [ "$WITH_S135" = 1 ] && fetch_model shelp-s135.gguf
+  return 0
 }
 
 install_macos_tarball() {
@@ -267,7 +288,7 @@ install_macos_tarball() {
     if have xattr; then xattr -d com.apple.quarantine "$PREFIX/bin/shelp" 2>/dev/null || true; fi
     info "installed $PREFIX/bin/shelp"
   fi
-  fetch_model shelp-g270-v2.gguf
+  fetch_model "shelp-$MODEL.gguf"
   [ "$WITH_S135" = 1 ] && fetch_model shelp-s135.gguf
   return 0
 }
@@ -317,7 +338,20 @@ case "$OS" in
   *) die "unsupported system: $OS $(uname -m). shelp supports Debian/Ubuntu Linux (amd64, arm64) and Apple Silicon macOS." ;;
 esac
 
+# g270 (v1) has no package: add its file next to the packaged g270-v2.
+if [ "$OS" = Linux ] && [ "$MODEL" = g270 ]; then
+  mktmp
+  fetch_model shelp-g270.gguf
+fi
+
 [ "$LOCAL_INSTALL" = 1 ] && path_warning
+
+if [ "$MODEL" != g270-v2 ]; then
+  say ""
+  say "Model: $MODEL. To make it your default, add this line to ~/.config/shelp/config.toml:"
+  say "  model = \"$MODEL\""
+  say "(or run shelp --model $MODEL ..., or export SHELP_MODEL=$MODEL)"
+fi
 
 say ""
 say "Next: enable the shell hook (puts suggested commands on your prompt line, never runs them):"
