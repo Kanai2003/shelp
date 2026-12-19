@@ -36,8 +36,8 @@ __shelp_queue() {
   [ -n "$saved" ] && stty -echo -icanon 2>/dev/null
   printf '\033[5n' >/dev/tty
   if [ -n "$saved" ]; then
-    local i
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    local _
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
       read -t 0 && break
       sleep 0.01
     done

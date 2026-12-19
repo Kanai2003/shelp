@@ -28,7 +28,8 @@ def tasks():
         if t.category == "identity":
             continue
         ref_cmd = t.commands.get("debian") or t.commands.get("macos") or ""
-        family = f"v1{t.category}.{_slug(head(re.sub(r'{{(\\w+)}}', r'\1', ref_cmd)))}"
+        stem = _slug(head(re.sub(r'{{(\\w+)}}', r'\1', ref_cmd)))  # same literals as before
+        family = f"v1{t.category}.{stem}"
         for os_name in ("debian", "macos"):
             cmd = t.commands.get(os_name)
             if not cmd:
