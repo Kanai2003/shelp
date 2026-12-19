@@ -24,9 +24,12 @@ command out, fully offline. shelp runs these files locally with llama.cpp; you n
 them through the shelp packages (`.deb`, macOS `.pkg`, Homebrew), which download them from
 here.
 
+**Latest model: `shelp-g270-v2`** (v2, December 2026). It is the default in every shelp
+install (`.deb`, macOS `.pkg`, Homebrew, `install.sh`); the other two are the earlier v1 models.
+
 | Folder | Model | Base | License of the weights | Size | shelp |
 |---|---|---|---|---|---|
-| [`shelp-g270-v2/`](shelp-g270-v2) | `shelp:g270-v2` | google/gemma-3-270m-it (LoRA fine-tune, v2) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | 292 MB | **default** since 0.2.0 |
+| [`shelp-g270-v2/`](shelp-g270-v2) | `shelp:g270-v2` | google/gemma-3-270m-it (LoRA fine-tune, v2) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | 292 MB | **latest and default** since shelp 0.2.0 |
 | [`shelp-s135/`](shelp-s135) | `shelp:s135` | HuggingFaceTB/SmolLM2-135M-Instruct (full fine-tune, v1) | Apache-2.0 | 145 MB | smaller, faster option |
 | [`shelp-g270/`](shelp-g270) | `shelp:g270` | google/gemma-3-270m-it (full fine-tune, v1) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | 292 MB | v1, `--model g270` |
 

@@ -255,7 +255,7 @@ itself never executes anything.
 
 | Model | Default | Base model | File size | RAM in use | License of the weights |
 |---|---|---|---|---|---|
-| `shelp:g270-v2` | yes | [Gemma 3 270M](https://huggingface.co/google/gemma-3-270m-it) (instruct), LoRA | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
+| `shelp:g270-v2` | yes (latest, v2) | [Gemma 3 270M](https://huggingface.co/google/gemma-3-270m-it) (instruct), LoRA | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
 | `shelp:s135` | | [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) | ~145 MB | ~320 MB | Apache-2.0 |
 | `shelp:g270` (v1) | | Gemma 3 270M (instruct) | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
 
@@ -277,14 +277,15 @@ rows), so compare within a column, not across versions. s135 paraphrase is from 
 GGUF run (Kaggle did not report it). Definitions, training setup and the
 local GGUF runs: [docs/EVALUATION.md](docs/EVALUATION.md).
 
-`g270-v2` is the default. `s135` is about twice as fast and half the size, a good pick for small
+`g270-v2` is the latest model and the default: every install path (`.deb`, macOS `.pkg`,
+Homebrew, `install.sh`, `models/download.sh`) gets it with no flags. `s135` is about twice as fast and half the size, a good pick for small
 machines; `g270` (v1) is better on rewordings of its training tasks. All are quantized to Q8_0.
 Model files are on Hugging Face: [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp), one folder per model
 with its license files (`shelp-g270-v2/`, `shelp-s135/`, `shelp-g270/`); the app releases package the
 first two as `shelp-model-g270-v2` and `shelp-model-s135`. If no model is chosen and g270-v2 is
 not installed, shelp uses whichever model is.
 
-### shelp:g270-v2 (default)
+### shelp:g270-v2 (latest, default)
 
 v1 memorised its training tasks (about 4% right on tasks it never saw). **v2** is a LoRA
 fine-tune of Gemma 3 270M on [shelp-dataset-v2](dataset/v2/README.md): many more tasks, at
