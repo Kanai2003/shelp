@@ -63,7 +63,7 @@ What the rows mean:
 | Hardware | Kaggle GPU | Kaggle GPU | **Kaggle T4 x2** |
 | Prompt | v1 (system prompt) | v1 (system prompt) | v2 (no system prompt; the app picks it per model) |
 | Notebook | [shelp_g270_train.ipynb](../training/notebooks/shelp_g270_train.ipynb) | [shelp_s135_train.ipynb](../training/notebooks/shelp_s135_train.ipynb) | [shelp_g270_lora_v2.ipynb](../training/notebooks/v2/shelp_g270_lora_v2.ipynb) |
-| Released | `models-v2` release (optional) | `models-v2` release, `.deb` package | `models-v2` release, `.deb` package, macOS `.pkg`: **default since 0.2.0** |
+| Released | Hugging Face (optional) | Hugging Face, `.deb` package | Hugging Face, `.deb` package, macOS `.pkg`: **default since 0.2.0** |
 
 ## Test splits
 

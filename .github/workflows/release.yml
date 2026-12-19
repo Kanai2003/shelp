@@ -2,8 +2,8 @@ name: Release
 
 # Builds, tests and publishes a shelp release.
 #   git tag v0.2.0 && git push origin v0.2.0      (or run this workflow by hand with a tag)
-# The model files come from the `models-v2` release (see README, "Maintainers"):
-# shelp-g270-v2.gguf (default), shelp-s135.gguf and SHA256SUMS.
+# The model files come from Hugging Face, https://huggingface.co/Kanai2003/shelp (public):
+# shelp-g270-v2/shelp-g270-v2.gguf (default), shelp-s135/shelp-s135.gguf and SHA256SUMS.
 
 on:
   push:
@@ -150,7 +150,7 @@ jobs:
           ls -l dist
           tar -tzf dist/shelp-macos-arm64.tar.gz
 
-      - name: Download the default model g270-v2 (release models-v2)
+      - name: Download the default model g270-v2 (Hugging Face)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -183,7 +183,7 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      - name: Download model files (release models-v2)
+      - name: Download model files (Hugging Face)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

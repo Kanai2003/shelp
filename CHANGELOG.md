@@ -29,7 +29,9 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 ### Packaging
 - Release packages: `shelp-model-g270-v2_all.deb` (default; `shelp` Depends on
   `shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135`) and `shelp-model-s135_all.deb`.
-  The macOS `.pkg` and Homebrew bundle g270-v2. Model files come from the `models-v2` release.
+  The macOS `.pkg` and Homebrew bundle g270-v2. Model files are published on Hugging Face
+  (https://huggingface.co/Kanai2003/shelp); packaging, `install.sh`, Homebrew and
+  `models/download.sh` download them from there.
 - The Gemma notice, Terms of Use and Prohibited Use Policy ship with the g270-v2 model.
 
 ### Project

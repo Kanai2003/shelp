@@ -95,7 +95,7 @@ if [ "$MODEL" = g270-v2 ] || [ "$MODEL" = g270 ]; then
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: shelp-$MODEL
 Upstream-Contact: https://github.com/Kanai2003/shelp/issues
-Source: https://github.com/Kanai2003/shelp/releases/tag/models-v2
+Source: https://huggingface.co/Kanai2003/shelp/tree/main/shelp-$MODEL
 Disclaimer: $MODNOTE.
  .
  Gemma is provided under and subject to the Gemma Terms of Use found at
@@ -173,7 +173,7 @@ EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: shelp-s135
 Upstream-Contact: https://github.com/Kanai2003/shelp/issues
-Source: https://github.com/Kanai2003/shelp/releases/tag/models-v2
+Source: https://huggingface.co/Kanai2003/shelp/tree/main/shelp-$MODEL
 Disclaimer: $MODNOTE.
 
 Files: usr/share/shelp/models/shelp-s135.gguf

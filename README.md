@@ -171,7 +171,7 @@ prompt line into a command in place.
   ```sh
   mkdir -p ~/.local/share/shelp/models
   curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-    https://github.com/Kanai2003/shelp/releases/download/models-v2/shelp-s135.gguf
+    https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-s135/shelp-s135.gguf
   ```
   Then use `shelp --model s135 ...`, or set `model = "s135"` in the config file.
 
@@ -279,8 +279,8 @@ local GGUF runs: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 `g270-v2` is the default. `s135` is about twice as fast and half the size, a good pick for small
 machines; `g270` (v1) is better on rewordings of its training tasks. All are quantized to Q8_0.
-Model files are assets of the [`models-v2` release](https://github.com/Kanai2003/shelp/releases/tag/models-v2)
-(`shelp-g270-v2.gguf`, `shelp-s135.gguf`, `shelp-g270.gguf`); the app releases package the
+Model files are on Hugging Face: [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp), one folder per model
+with its license files (`shelp-g270-v2/`, `shelp-s135/`, `shelp-g270/`); the app releases package the
 first two as `shelp-model-g270-v2` and `shelp-model-s135`. If no model is chosen and g270-v2 is
 not installed, shelp uses whichever model is.
 
@@ -389,21 +389,17 @@ Bug reports, wrong-command reports and pull requests are welcome. Read
 
 ## Maintainers: releasing
 
-1. **Models (once per model version).** The GGUF files are uploaded to a separate, fixed
-   release, `models-v2`, that CI, Homebrew, `install.sh` and `models/download.sh` download from.
-   Create it once:
+1. **Models (once per model version).** The GGUF files live on Hugging Face,
+   [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp), which CI, Homebrew, `install.sh` and `models/download.sh`
+   download from (`<repo>/resolve/main/shelp-<key>/shelp-<key>.gguf`, checked against
+   `SHA256SUMS`). The model card is [models/huggingface/README.md](models/huggingface/README.md).
    ```sh
-   packaging/stage-models.sh --only g270-v2 && packaging/stage-models.sh --only s135 \
-     && packaging/stage-models.sh --only g270
-   # -> dist/models/{shelp-g270-v2.gguf,shelp-s135.gguf,shelp-g270.gguf,SHA256SUMS}
-   gh release create models-v2 dist/models/shelp-*.gguf dist/models/SHA256SUMS --prerelease \
-     --title "shelp models v2" --notes "GGUF model files for shelp. See README for licenses."
+   packaging/stage-models.sh && packaging/stage-models.sh --only g270   # -> dist/models/
+   packaging/stage-hf.sh            # -> dist/hf/: card, SHA256SUMS, one folder per model + licenses
+   hf auth login                    # once; paste a write token from huggingface.co/settings/tokens
+   hf upload Kanai2003/shelp dist/hf . --repo-type model
    ```
-   (Or on github.com: Releases > Draft a new release > tag `models-v2` > attach the four files >
-   tick "Set as a pre-release" > Publish.)
-   Upload it once and leave it a pre-release, so it never becomes the repository's "latest"
-   release (`.../releases/latest/download/...`, which `install.sh` and the README links use,
-   must point at the app release). Release assets live only on GitHub Releases, never in git.
+   Model files never go in git.
 2. **App release.** Bump `version` in `app/Cargo.toml`, run `app/scripts/third-party-licenses.sh`,
    merge to `main`, then:
    ```sh

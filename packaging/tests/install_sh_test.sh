@@ -79,9 +79,15 @@ EOF
 # ---------- fake release ----------
 SRV="$T/srv"
 REL="$SRV/download/v0.1.0"
-MOD="$SRV/download/models-v2"
+MOD="$SRV/models-flat"   # model files; served in the Hugging Face layout under /hf (below)
 mkdir -p "$REL" "$MOD" "$SRV/download/v0.0.9" "$SRV/latest"
 ln -s ../download/v0.1.0 "$SRV/latest/download"
+# Hugging Face layout: /hf/SHA256SUMS and /hf/shelp-<m>/shelp-<m>.gguf (symlinks into $MOD,
+# so edits of $MOD/SHA256SUMS below are what the server returns)
+mkdir -p "$SRV/hf/shelp-g270-v2" "$SRV/hf/shelp-s135"
+ln -s ../models-flat/SHA256SUMS "$SRV/hf/SHA256SUMS"
+ln -s ../../models-flat/shelp-g270-v2.gguf "$SRV/hf/shelp-g270-v2/shelp-g270-v2.gguf"
+ln -s ../../models-flat/shelp-s135.gguf "$SRV/hf/shelp-s135/shelp-s135.gguf"
 
 # dummy binary + debs (real .debs via dpkg-deb when available, else opaque bytes)
 FAKEBIN="$T/fake-shelp"
@@ -133,7 +139,7 @@ run_install() {
   local name="$1" shims="$2" home="$3"; shift 4
   OUTF="$T/$name.out"
   mkdir -p "$home"
-  env -i PATH="$shims:/usr/bin:/bin" HOME="$home" SHELL=/bin/bash SHELP_BASE_URL="$BASE" \
+  env -i PATH="$shims:/usr/bin:/bin" HOME="$home" SHELL=/bin/bash SHELP_BASE_URL="$BASE" SHELP_MODELS_URL="$BASE/hf" \
     ${XENV:+$XENV} "${NOTTY[@]}" "$SH" "$INSTALL" "$@" > "$OUTF" 2>&1 < /dev/null
 }
 if [ "$(id -u)" = 0 ]; then SUDO_PFX=""; else SUDO_PFX="sudo "; fi
@@ -209,7 +215,7 @@ fi
   : > "$T/http.log"
   XENV="SHELP_NO_BREW=1" run_install mac2 "$S" "$T/h-mac" --; rc=$?
   check "mac rerun: exit 0" [ $rc = 0 ]
-  check "mac rerun: model not re-downloaded" bash -c "! grep -q 'GET /download/models-v2/shelp-g270-v2.gguf' '$T/http.log'"
+  check "mac rerun: model not re-downloaded" bash -c "! grep -q 'GET /hf/shelp-g270-v2/shelp-g270-v2.gguf' '$T/http.log'"
   # corrupted model on the server side of the check: bad SHA256SUMS for models aborts
   cp "$MOD/SHA256SUMS" "$T/msums.bak"; sed -i "s/^[0-9a-f]*\(  shelp-g270-v2.gguf\)$/$(printf 'f%.0s' $(seq 64))\1/" "$MOD/SHA256SUMS"
   rm -f "$T/h-mac/.local/share/shelp/models/shelp-g270-v2.gguf"
@@ -273,7 +279,7 @@ OUTF="$T/uf.out"
 check "update-formula: tarball sha" has "$T/tap/Formula/shelp.rb" "sha256 \"$(sha "$REL/shelp-macos-arm64.tar.gz")\""
 check "update-formula: model sha" has "$T/tap/Formula/shelp.rb" "    sha256 \"$(sha "$MOD/shelp-g270-v2.gguf")\""
 check "update-formula: version + url" bash -c "grep -q 'version \"0.2.0\"' '$T/tap/Formula/shelp.rb' && grep -q 'download/v0.2.0/shelp-macos-arm64.tar.gz' '$T/tap/Formula/shelp.rb'"
-check "update-formula: model url untouched" has "$T/tap/Formula/shelp.rb" "releases/download/models-v2/shelp-g270-v2.gguf"
+check "update-formula: model url untouched" has "$T/tap/Formula/shelp.rb" "huggingface.co/Kanai2003/shelp/resolve/main/shelp-g270-v2/shelp-g270-v2.gguf"
 cp "$T/tap/Formula/shelp.rb" "$T/once.rb"
 "$PKG/update-formula.sh" --version 0.2.0 --tarball "$REL/shelp-macos-arm64.tar.gz" \
   --model-sha256 "$(sha "$MOD/shelp-g270-v2.gguf")" --tap-dir "$T/tap" > "$OUTF" 2>&1

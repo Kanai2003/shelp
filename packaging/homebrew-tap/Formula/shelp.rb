@@ -16,7 +16,7 @@ class Shelp < Formula
 
   # The default model shelp:g270-v2 (Gemma 3 270M LoRA fine-tune). Gemma Terms of Use apply to it.
   resource "model-g270-v2" do
-    url "https://github.com/Kanai2003/shelp/releases/download/models-v2/shelp-g270-v2.gguf"
+    url "https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-g270-v2/shelp-g270-v2.gguf"
     sha256 "c9823074a2cfe7e4300a1660577277521fba2e702408ccf18c9232ab04a521b9"
   end
 
@@ -45,7 +45,7 @@ class Shelp < Formula
       Optional smaller model (s135, SmolLM2-135M fine-tune, Apache-2.0):
         mkdir -p ~/.local/share/shelp/models
         curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \\
-          https://github.com/Kanai2003/shelp/releases/download/models-v2/shelp-s135.gguf
+          https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-s135/shelp-s135.gguf
         shelp --model s135 what is my ip address
     EOS
   end

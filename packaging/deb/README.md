@@ -44,7 +44,7 @@ sudo apt remove shelp shelp-model-g270-v2   # add shelp-model-s135 if installed
 
 ```sh
 # 1. models -> dist/models/{shelp-g270-v2.gguf, shelp-s135.gguf, SHA256SUMS}
-packaging/stage-models.sh                # local files first, else the models-v2 release
+packaging/stage-models.sh                # local files first, else Hugging Face
 packaging/stage-models.sh --download     # CI: release assets only, verified against SHA256SUMS
 packaging/stage-models.sh --from-dir DIR # DIR/shelp-g270-v2.gguf, DIR/shelp-s135.gguf
 
@@ -69,7 +69,7 @@ Common options: `--version 0.1.0`, `--revision 1`, `--out dist`.
 Notes:
 - `stage-models.sh` looks in `models/v2/` (g270-v2: `shelp-g270-v2-q8_0.gguf`),
   `models/shelp-*/` and `dataset/models/shelp-*/`, else downloads from the
-  `models-v2` release. For g270 (v1) it only ever uses `shelp-g270-fixed.gguf`
+  Hugging Face (huggingface.co/Kanai2003/shelp). For g270 (v1) it only ever uses `shelp-g270-fixed.gguf`
   locally; the local `shelp-g270.gguf` has a broken tokenizer. Files are
   hard-linked when possible.
 - Library dependencies come from `dpkg-shlibdeps` when the binary is native to

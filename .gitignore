@@ -24,7 +24,7 @@ env/
 .cache/
 
 # --- Model weights and training outputs ----------------------------------------
-# Big files live in GitHub releases (models-v2: shelp-g270-v2.gguf, shelp-g270.gguf, shelp-s135.gguf,
+# Big files live on Hugging Face (huggingface.co/Kanai2003/shelp: shelp-g270-v2, shelp-g270, shelp-s135 GGUFs,
 # SHA256SUMS), never in git. Fetch them with models/download.sh.
 *.safetensors
 *.bin

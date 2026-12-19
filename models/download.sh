@@ -1,41 +1,40 @@
 #!/bin/sh
-# Download the shelp model files (GGUF) from the GitHub release and verify them.
+# Download the shelp model files (GGUF) from Hugging Face (https://huggingface.co/Kanai2003/shelp)
+# and verify them.
 #
-#   models/download.sh                    # shelp-g270.gguf -> ~/.local/share/shelp/models/
+#   models/download.sh                    # shelp-g270-v2.gguf (default model) -> ~/.local/share/shelp/models/
 #   models/download.sh s135               # shelp-s135.gguf
-#   models/download.sh all --dest DIR     # both, into DIR
+#   models/download.sh g270               # shelp-g270.gguf (v1)
+#   models/download.sh all --dest DIR     # all three, into DIR
 #   models/download.sh all --for-ollama   # into models/<slug>/<slug>.gguf next to the Modelfiles,
 #                                         # then: cd models/shelp-g270 && ollama create shelp:g270 -f Modelfile
 #
 # Options:
-#   g270 | s135 | all   which model (default: g270, the recommended one)
+#   g270-v2 | g270 | s135 | all   which model (default: g270-v2, the app's default)
 #   --dest DIR          where to put the files (default: ~/.local/share/shelp/models,
 #                       one of the folders the shelp app searches)
 #   --for-ollama        put each file in this script's folder as <slug>/<slug>.gguf,
 #                       the name the committed Modelfile's FROM line expects
-#   --from-hf           download the GGUF from the Hugging Face mirror instead of GitHub
-#                       (future mirror: huggingface.co/shelp-cli/<slug>; may not exist yet).
-#                       The checksums still come from the GitHub release.
+#   --from-hf           accepted for compatibility (Hugging Face is the default source)
 #   --force             download again even if a verified file is already there
 #
 # Every file is checked against SHA256SUMS from the same release before it is
 # moved into place; a mismatch deletes the download and exits non-zero.
 #
 # Environment (mainly for testing and mirrors):
-#   SHELP_MODELS_BASE_URL  release base URL   (default https://github.com/Kanai2003/shelp/releases/download/models-v2)
-#   SHELP_MODELS_HF_BASE   Hugging Face base  (default https://huggingface.co/shelp-cli)
+#   SHELP_MODELS_BASE_URL  base URL (default https://huggingface.co/Kanai2003/shelp/resolve/main):
+#                          files are <base>/shelp-<key>/shelp-<key>.gguf and <base>/SHA256SUMS
 #
 # Needs: curl or wget, and sha256sum or shasum. POSIX sh.
 set -eu
 
-BASE_URL="${SHELP_MODELS_BASE_URL:-https://github.com/Kanai2003/shelp/releases/download/models-v2}"
-HF_BASE="${SHELP_MODELS_HF_BASE:-https://huggingface.co/shelp-cli}"
+BASE_URL="${SHELP_MODELS_BASE_URL:-https://huggingface.co/Kanai2003/shelp/resolve/main}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-WHICH=g270
+WHICH=g270-v2
 DEST="$HOME/.local/share/shelp/models"
 FOR_OLLAMA=0
-FROM_HF=0
+
 FORCE=0
 
 die() { echo "download.sh: $*" >&2; exit 1; }
@@ -43,11 +42,11 @@ usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' 
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    g270|s135|all) WHICH="$1" ;;
+    g270-v2|g270|s135|all) WHICH="$1" ;;
     --dest) [ $# -ge 2 ] || die "--dest needs a folder"; DEST="$2"; shift ;;
     --dest=*) DEST="${1#--dest=}" ;;
     --for-ollama) FOR_OLLAMA=1 ;;
-    --from-hf) FROM_HF=1 ;;
+    --from-hf) ;;
     --force) FORCE=1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "unknown argument: $1" ;;
@@ -86,7 +85,7 @@ expected_sum() {  # $1 = file name; prints the hash listed in SHA256SUMS ("<hash
   awk -v f="$1" '{ n = $2; sub(/^\*/, "", n); if (n == f) { print $1; exit } }' "$SUMS"
 }
 
-get() {  # $1 = key (g270 / s135)
+get() {  # $1 = key (g270-v2 / g270 / s135)
   slug="shelp-$1"
   name="$slug.gguf"
   want=$(expected_sum "$name")
@@ -98,7 +97,7 @@ get() {  # $1 = key (g270 / s135)
     echo "$name: already there and verified ($target)"
     return 0
   fi
-  if [ "$FROM_HF" -eq 1 ]; then url="$HF_BASE/$slug/resolve/main/$name"; else url="$BASE_URL/$name"; fi
+  url="$BASE_URL/$slug/$name"
   part="$dir/.$name.part"
   echo "$name: $url"
   fetch "$url" "$part" || die "download failed: $url"
@@ -113,7 +112,7 @@ get() {  # $1 = key (g270 / s135)
 }
 
 case "$WHICH" in
-  all) get g270; get s135 ;;
+  all) get g270-v2; get g270; get s135 ;;
   *) get "$WHICH" ;;
 esac
 

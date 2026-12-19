@@ -55,7 +55,7 @@ Open a new terminal afterwards.
 ```sh
 mkdir -p ~/.local/share/shelp/models
 curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-  https://github.com/Kanai2003/shelp/releases/download/models-v2/shelp-s135.gguf
+  https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-s135/shelp-s135.gguf
 shelp --model s135 what is my ip address
 ```
 

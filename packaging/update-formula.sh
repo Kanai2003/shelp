@@ -9,10 +9,10 @@
 #   --tarball-sha256 HEX    use this hash as is
 #   --from-release          SHA256SUMS of release v<version> (downloads the tarball if it is not listed)
 #   --placeholder           write the placeholder REPLACE_WITH_TARBALL_SHA256 (repo copy of the formula)
-# Model source (default: dist/models/shelp-g270-v2.gguf if it exists, else the models-v2 release):
+# Model source (default: dist/models/shelp-g270-v2.gguf if it exists, else Hugging Face):
 #   --model PATH            sha256 of a local shelp-g270-v2.gguf
 #   --model-sha256 HEX      use this hash as is
-#   --model-from-release    SHA256SUMS of release models-v2 (downloads the gguf if it is not listed)
+#   --model-from-release    SHA256SUMS of https://huggingface.co/Kanai2003/shelp ($SHELP_MODELS_URL)
 # Other:
 #   --tap-dir DIR           tap checkout holding Formula/shelp.rb (default: packaging/homebrew-tap)
 #   --repo OWNER/NAME       GitHub repo for release URLs (default: Kanai2003/shelp)
@@ -92,7 +92,11 @@ fi
 case "$MODEL_MODE" in
   file) [ -f "$MODEL_ARG" ] || die "no such model: $MODEL_ARG"; MODEL_SHA="$(sha256 "$MODEL_ARG")" ;;
   hash) MODEL_SHA="$MODEL_ARG" ;;
-  release) MODEL_SHA="$(hash_from_release "models-v2" "$MODEL_NAME")" ;;
+  release)
+    MODELS_URL="${SHELP_MODELS_URL:-https://huggingface.co/Kanai2003/shelp/resolve/main}"
+    fetch "$MODELS_URL/SHA256SUMS" "$TMP/model-sums" || die "cannot download $MODELS_URL/SHA256SUMS"
+    MODEL_SHA="$(awk -v n="$MODEL_NAME" '{f=$2; sub(/^\*/, "", f); if (f == n) {print $1; exit}}' "$TMP/model-sums")"
+    [ -n "$MODEL_SHA" ] || die "$MODEL_NAME not in $MODELS_URL/SHA256SUMS" ;;
 esac
 is_hex64 "$MODEL_SHA" || die "bad model sha256: $MODEL_SHA"
 

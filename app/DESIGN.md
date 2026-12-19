@@ -79,8 +79,9 @@ dataset/, training/, eval/, models/ (Modelfiles, model cards, download.sh; *.ggu
 - release `v0.2.0` assets (stable names, so .../releases/latest/download/<name> works):
   shelp_amd64.deb, shelp_arm64.deb, shelp-model-g270-v2_all.deb, shelp-model-s135_all.deb,
   shelp-macos-arm64.pkg, shelp-macos-arm64.tar.gz, install.sh, SHA256SUMS.
-- release `models-v2` assets: shelp-g270-v2.gguf, shelp-s135.gguf, shelp-g270.gguf, SHA256SUMS (uploaded once; CI + brew +
-  install.sh + download.sh fetch from here; CI uses `gh release download`, so it works while the repo is private).
+- model files: https://huggingface.co/Kanai2003/shelp (public): shelp-<key>/shelp-<key>.gguf for g270-v2, g270, s135, plus SHA256SUMS and per-folder
+  license files (packaging/stage-hf.sh builds the upload). CI, brew, install.sh and download.sh fetch from
+  https://huggingface.co/Kanai2003/shelp/resolve/main/... (override: SHELP_MODELS_URL / SHELP_MODELS_BASE_URL).
 - Linux install: `sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb` (shelp Depends:
   shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135;
   apt cannot resolve a Depends from a sibling file, so both files go in one command; install.sh does it for you).

@@ -16,7 +16,10 @@
 # Environment:
 #   SHELP_BASE_URL  releases base URL (default https://github.com/Kanai2003/shelp/releases);
 #                   assets are fetched from $SHELP_BASE_URL/latest/download/<name>,
-#                   $SHELP_BASE_URL/download/v<version>/<name> and $SHELP_BASE_URL/download/models-v2/<name>
+#                   $SHELP_BASE_URL/download/v<version>/<name>
+#   SHELP_MODELS_URL model files base URL (default https://huggingface.co/Kanai2003/shelp/resolve/main);
+#                   models are fetched from $SHELP_MODELS_URL/shelp-<m>/shelp-<m>.gguf and
+#                   checked against $SHELP_MODELS_URL/SHA256SUMS
 #   SHELP_PREFIX    install prefix for the non-packaged installs (default ~/.local)
 #   SHELP_NO_BREW=1 on macOS, do not use Homebrew even if it is installed
 #   SHELP_NO_APT=1  on Linux, do not use apt (use the user-local install from the .deb files)
@@ -68,7 +71,8 @@ else
   VERSION="${VERSION#v}"
   REL_URL="$BASE_URL/download/v$VERSION"
 fi
-MODELS_URL="$BASE_URL/download/models-v2"
+MODELS_URL="${SHELP_MODELS_URL:-https://huggingface.co/Kanai2003/shelp/resolve/main}"
+MODELS_URL="${MODELS_URL%/}"
 
 cleanup() { [ -n "$TMP" ] && [ -d "$TMP" ] && rm -rf "$TMP"; return 0; }
 trap cleanup EXIT
@@ -208,11 +212,13 @@ install_deb_local() {
   info "installed $PREFIX/bin/shelp"
 }
 
-# fetch_model NAME: download NAME from models-v2 into $PREFIX/share/shelp/models (skip if current).
+# fetch_model NAME: download NAME (Hugging Face: $MODELS_URL/<name without .gguf>/NAME) into
+# $PREFIX/share/shelp/models (skip if current).
 fetch_model() {
   _dir="$PREFIX/share/shelp/models"
+  _url="$MODELS_URL/${1%.gguf}/$1"
   if [ "$DRY" = 1 ]; then
-    download "$MODELS_URL/$1" "$_dir/$1"
+    download "$_url" "$_dir/$1"
     verify "$_dir/$1" "$TMP/models-SHA256SUMS"
     return 0
   fi
@@ -222,7 +228,7 @@ fetch_model() {
     info "$1 already installed and up to date"
     return 0
   fi
-  download "$MODELS_URL/$1" "$TMP/$1"
+  download "$_url" "$TMP/$1"
   verify "$TMP/$1" "$TMP/models-SHA256SUMS"
   mv -f "$TMP/$1" "$_dir/$1"
   info "installed $_dir/$1"

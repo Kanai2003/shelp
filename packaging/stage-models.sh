@@ -9,20 +9,17 @@
 #   2. local repo build          models/v2/shelp-g270-v2-q8_0.gguf, models/shelp-<m>/...
 #                                g270: ONLY shelp-g270-fixed.gguf (the local shelp-g270.gguf
 #                                has a broken tokenizer and is never used); s135: shelp-s135.gguf
-#   3. GitHub release models-v2  https://github.com/Kanai2003/shelp/releases/download/models-v2/
-#                                verified against that release's SHA256SUMS. With GH_TOKEN set
-#                                and `gh` installed (CI), downloads go through `gh release
-#                                download`, which also works while the repository is private.
-# --download skips step 2 (CI-style: release assets only). The release also carries the v1
+#   3. Hugging Face              https://huggingface.co/Kanai2003/shelp (public)
+#                                <base>/shelp-<m>/shelp-<m>.gguf, verified against <base>/SHA256SUMS
+#                                (base: $SHELP_MODELS_URL, default .../resolve/main)
+# --download skips step 2 (CI-style: published files only). The repository also carries the v1
 # shelp-g270.gguf; it is not packaged by default (stage it with --only g270).
 # Files are hard-linked when on the same filesystem, else copied.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-MODELS_TAG="${SHELP_MODELS_TAG:-models-v2}"
-MODELS_REPO="${SHELP_MODELS_REPO:-Kanai2003/shelp}"
-RELEASE_URL="${SHELP_MODELS_URL:-https://github.com/$MODELS_REPO/releases/download/$MODELS_TAG}"
+MODELS_URL="${SHELP_MODELS_URL:-https://huggingface.co/Kanai2003/shelp/resolve/main}"
 
 FROM_DIR=""
 OUT="$REPO/dist/models"
@@ -62,25 +59,20 @@ local_candidate() {
   return 1
 }
 
-fetch() { # fetch ASSET DEST: one release asset
-  if [ -n "${GH_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
-    local tmp
-    tmp="$(mktemp -d "$OUT/.dl.XXXXXX")"
-    gh release download "$MODELS_TAG" --repo "$MODELS_REPO" --pattern "$1" --dir "$tmp" \
-      && mv "$tmp/$1" "$2"
-    local rc=$?
-    rm -rf "$tmp"
-    return $rc
-  fi
-  curl -fsSL --retry 3 -o "$2" "$RELEASE_URL/$1"
+asset_url() { # shelp-<m>.gguf lives in the folder shelp-<m>/; SHA256SUMS at the top
+  case "$1" in
+    *.gguf) echo "$MODELS_URL/${1%.gguf}/$1" ;;
+    *)      echo "$MODELS_URL/$1" ;;
+  esac
 }
+fetch() { curl -fsSL --retry 3 -o "$2" "$(asset_url "$1")"; } # fetch ASSET DEST
 
 REMOTE_SUMS=""
 remote_sums() {
   if [ -z "$REMOTE_SUMS" ]; then
     REMOTE_SUMS="$OUT/.release-SHA256SUMS"
     fetch SHA256SUMS "$REMOTE_SUMS" \
-      || die "cannot download SHA256SUMS of release $MODELS_TAG ($RELEASE_URL)"
+      || die "cannot download $(asset_url SHA256SUMS)"
   fi
   echo "$REMOTE_SUMS"
 }
@@ -103,8 +95,8 @@ for m in "${MODELS[@]}"; do
   else
     sums="$(remote_sums)"
     want="$(awk -v n="$name" '$2==n || $2=="*"n {print $1}' "$sums")"
-    [ -n "$want" ] || die "$name not listed in release SHA256SUMS"
-    echo "stage-models: downloading $name from release $MODELS_TAG"
+    [ -n "$want" ] || die "$name not listed in $(asset_url SHA256SUMS)"
+    echo "stage-models: downloading $(asset_url "$name")"
     fetch "$name" "$dest.part" || die "download failed: $name"
     got="$(sha256sum "$dest.part" | cut -d' ' -f1)"
     [ "$got" = "$want" ] || { rm -f "$dest.part"; die "$name sha256 mismatch: got $got, want $want"; }
