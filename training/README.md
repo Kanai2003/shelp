@@ -1,7 +1,13 @@
 # shelp training
 
-Everything needed to fully fine-tune the two shelp models on a free cloud GPU, and
-then run them in Ollama on your laptop.
+Everything needed to fine-tune the shelp models on a free cloud GPU, and then run them in
+Ollama on your laptop.
+
+> **v2 (current):** LoRA instead of a full fine-tune, early stopping on held-out task
+> families, a small general-chat mix, and Kaggle *version runs* started from the command
+> line: `training/kaggle/run_v2.sh g270`. Read **[guide 08](guides/08-v2-lora-version-runs.md)**.
+> Guides 01–07 below describe the v1 click-through flow (still valid for accounts, Ollama
+> and troubleshooting).
 
 | Model | Base | Precision on a T4 | Notebook |
 |---|---|---|---|
@@ -35,7 +41,8 @@ flowchart TD
 | 05 | [The notebook, cell by cell](guides/05-notebook-cells.md) | what every cell does, in plain words | read |
 | 06 | [GGUF and Ollama on your laptop](guides/06-gguf-and-ollama.md) | install the model in Ollama, test it, run our eval, optional 4-bit | 10 min |
 | 07 | [Troubleshooting](guides/07-troubleshooting.md) | error messages and their fixes | as needed |
-| 09 | [shelp-dataset-v2 on Kaggle](guides/09-v2-dataset-kaggle.md) | v2 LoRA run: upload `shelp-dataset-v2-kaggle.zip`, import `notebooks/v2/shelp_g270_lora_v2.ipynb`, HF_TOKEN secret, Save & Run All | 10 min + 4–8 h unattended |
+| 08 | [v2: LoRA as Kaggle version runs](guides/08-v2-lora-version-runs.md) | v2 hyperparameters and why, CLI-only training, what to check, comparing with v1 | 5 min + 2–4 h unattended |
+| 09 | [shelp-dataset-v2 on Kaggle](guides/09-v2-dataset-kaggle.md) | upload `shelp-dataset-v2-kaggle.zip`, import `shelp_g270_lora_v2.ipynb`, HF_TOKEN secret, Save & Run All | 10 min + 4–8 h unattended |
 
 Do `shelp:s135` first. It's faster, needs no Hugging Face token, and shows you the whole
 process end to end. Then do `shelp:g270`.
@@ -48,32 +55,59 @@ training/
 ├── prompt_format.py               ✎ THE prompt layout: system prompt, os/shell/request, answer lines + parser.
 │                                    Used by dataset/ scripts, eval/eval_ollama.py and the notebooks (via the zip);
 │                                    app/src/prompt.rs is a byte-exact Rust copy. Change both or neither.
-├── guides/                        step-by-step guides 01–07, 09
+├── guides/                        step-by-step guides 01–09
 ├── notebooks/
-│   ├── shelp_s135_train.ipynb     ready to run on Kaggle or Colab
+│   ├── shelp_s135_train.ipynb     v1, ready to run on Kaggle or Colab
 │   ├── shelp_g270_train.ipynb
-│   └── v2/shelp_g270_lora_v2.{py,ipynb}  v2 LoRA on shelp-dataset-v2 (guide 09); the .py is the source
+│   └── v2/                        v2 LoRA notebooks: shelp_{g270,s135,q500}_v2_train.ipynb (guide 08),
+│                                    shelp_g270_lora_v2.{py,ipynb} for shelp-dataset-v2 (guide 09)
+├── kaggle/                        v2 CLI flow
+│   ├── run_v2.sh                  dataset create/version → kernels push → poll → kernels output
+│   ├── dataset-metadata.json      template for <user>/shelp-data-v2 (private)
+│   └── g270/ s135/ q500/          kernel-metadata.json templates (<KAGGLE_USERNAME> filled in by run_v2.sh)
 ├── scripts/
+│   ├── make_notebooks_v2.py       regenerates the v2 notebooks AND the kernel-metadata templates
+│   ├── smoke_test_v2.py           runs every v2 notebook cell on a laptop CPU (2 steps, tiny slice)
 │   ├── pack_dataset.py            dataset/data/variants → upload/shelp-data.zip
 │   ├── pack_v2_kaggle.py          dataset/shelp-dataset-v2/ → upload/shelp-dataset-v2-kaggle.zip (guide 09)
-│   ├── py_to_ipynb.py             percent-format .py → .ipynb (notebooks/v2/shelp_g270_lora_v2)
+│   ├── py_to_ipynb.py             percent-format .py → .ipynb (shelp_g270_lora_v2)
 │   ├── install_in_ollama.sh       .gguf → models/<slug>/ → ollama create → test → eval/results/
 │   ├── convert_to_gguf.sh         fallback: Hugging Face folder → models/<slug>/<slug>.gguf on the laptop
 │   ├── fix_gemma_gguf_tokenizer.py  v1 only: repairs the Gemma GGUF's tokenizer table (see guide 06)
 │   └── make_notebooks.py          regenerates both notebooks from one template
-├── upload/                        (generated) shelp-data.zip; not in git
+├── upload/                        (generated) shelp-data.zip, shelp-data-v2.zip, shelp-dataset-v2-kaggle.zip; not in git
 └── .cache/                        (generated) llama.cpp converter for the fallback; not in git
 ```
 
-The notebooks are generated. To change one, edit `scripts/make_notebooks.py` and run it
-again, so both notebooks stay the same apart from their settings.
+The notebooks are generated. To change one, edit `scripts/make_notebooks.py` (v1) or
+`scripts/make_notebooks_v2.py` (v2) and run it again, so the notebooks stay the same apart
+from their settings.
 
 Related folders at the repository root: `dataset/` makes the training data, `eval/` scores
 models (`eval/README.md`, v1 report in `eval/results/v1/COMPARISON.md`), and `models/`
 holds the Modelfiles, model cards and `download.sh` (the GGUFs themselves are release
 assets, not in git).
 
-## Key decisions, briefly
+## Key decisions, briefly (v2)
+
+- **LoRA, not a full fine-tune.** v1's full fine-tune memorised (4% on unseen tasks). v2 trains
+  rank-32 (q500: 16) adapters on the attention + MLP projections, LR 2e-4 (q500 1e-4), at most
+  2 epochs, early stopping on the valid split's held-out task families, then merges the
+  adapter into the base in fp32 for a normal GGUF.
+- **Same precision rules.** fp32 + eager attention for Gemma, fp16 mixed precision for
+  SmolLM2/Qwen (base and adapter weights in fp32). The T4 has no bf16.
+- **General chat mix (~7%).** Rows from `HuggingFaceTB/everyday-conversations-llama3.1-2k`
+  (Apache-2.0 per its dataset card) and the `smol-magpie-ultra` subset of
+  `HuggingFaceTB/smoltalk` (Apache 2.0 per the card's License section; the card has no
+  license metadata field), in the model's own chat template without the shelp system prompt.
+  The notebook re-checks the license at run time and records sources in `-run-info.json`.
+  Training-only: never used for validation or the eval.
+- **The tokenizer is copied, never re-saved**, and the GGUF's chat markers are asserted to be
+  CONTROL tokens (the v1 Gemma bug).
+- **Tested versions (v2).** transformers 5.27.1, TRL 1.20.0, datasets 5.2.0, accelerate 1.16.0,
+  peft 0.22.0; llama.cpp commit 752103e; kaggle CLI 2.2.5.
+
+## Key decisions, briefly (v1)
 
 - **Full fine-tune, not LoRA.** With 135M–270M parameters, updating every weight fits
   easily on a T4 and teaches a tiny model a new output format more reliably.

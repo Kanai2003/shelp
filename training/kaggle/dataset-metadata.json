@@ -1,0 +1,11 @@
+{
+  "title": "shelp-data-v2",
+  "id": "<KAGGLE_USERNAME>/shelp-data-v2",
+  "subtitle": "Training data for the shelp v2 models (private)",
+  "description": "Made by the shelp repository's v2 dataset packer. See dataset/v2/ATTRIBUTION.md (tldr-pages content is CC BY 4.0) and the repository LICENSE (MIT).",
+  "licenses": [
+    {
+      "name": "other"
+    }
+  ]
+}

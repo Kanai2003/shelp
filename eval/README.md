@@ -1,17 +1,32 @@
-# eval/ · Evaluating models with Ollama (`eval_ollama.py`)
+# eval/ · Evaluating shelp models and the app
 
-Measures how well a model turns eval requests into shelp answers. Use it for the
-**baseline** (models before fine-tuning) and again after training, to see what changed.
+Measures how well a model (or the shelp app) turns eval requests into shelp answers.
+Two generations of tooling live here:
+
+* **v2 (use this)**: `eval_v2.py` + `equivalence.py`: v2 eval rows (held-out task families,
+  `alternatives`, `common` subset), real command equivalence, breakdowns by split / held-out family /
+  OS / common / category / answer source, and three backends (Ollama, the shelp app, the app without
+  its lookup table). See [v2 eval](#v2-eval-eval_v2py--equivalencepy) below.
+* **v1**: `eval_ollama.py`, kept unchanged so the v1 numbers can be reproduced.
 
 ```
 eval/
 ├── README.md          this page
-├── eval_ollama.py     the scorer (standard library only; the training notebooks reuse its scoring functions)
+├── equivalence.py     is a predicted command equivalent to the expected one? (stdlib only, vendorable)
+├── eval_v2.py         v2 scorer: ollama | shelp | app-model-only backends, breakdowns
+├── compare.py         several runs side by side (markdown table)
+├── rescore.py         re-score saved rows-*.jsonl with equivalence.py (no model needed)
+├── eval_ollama.py     the v1 scorer (standard library only; the v1 training notebooks reuse its scoring functions)
+├── tests/test_equivalence.py   unit tests (python3 -m unittest discover -s eval/tests)
 └── results/<run>/     one folder per run: summary.md + summary.json committed, rows-*.jsonl local
     ├── baseline-test/     untrained smollm2:135m and gemma3:270m (first baseline)
     ├── test2-resources/   the same baseline with CPU/RAM tracking (the reference baseline)
-    └── v1/                the v1 release: COMPARISON.md, local_tests.md, s135-/g270-{test,valid}/, g270-asdownloaded-test/
+    ├── v1/                the v1 release: COMPARISON.md, local_tests.md, s135-/g270-{test,valid}/, g270-asdownloaded-test/
+    ├── v1-rescored/       the v1 runs re-scored with equivalence.py (v1-rescored-exec/: plus the Docker check)
+    └── v1-on-v2test-*/    v1 models on the v2 test split (held-out families): the baseline for v2
 ```
+
+## v1 eval (`eval_ollama.py`)
 
 The eval rows come from the dataset (`dataset/data/final/rows/` or, per model,
 `dataset/data/variants/<slug>/rows/`), and the prompt layout from
@@ -26,7 +41,7 @@ flowchart LR
     S --> OUT["eval/results/&lt;run&gt;/<br/>summary.md · summary.json<br/>rows-&lt;model&gt;.jsonl"]
 ```
 
-## Run it
+### Run it
 
 ```bash
 ollama list                          # 1. check the exact model names
@@ -52,7 +67,7 @@ python3 eval/eval_ollama.py --eval-file my_rows.jsonl           # your own rows 
 Needs only Python 3 and a running Ollama (`ollama serve` if it isn't). If a model
 name is wrong, the script stops and prints the installed names.
 
-## What it does
+### What it does
 
 1. Loads the eval rows (default `dataset/data/final/rows/test.jsonl`).
 2. Sends one warm-up request per model (loading the model is not timed).
@@ -61,7 +76,7 @@ name is wrong, the script stops and prints the installed names.
    so reruns give the same answers.
 4. Parses the reply and scores it.
 
-## What the numbers mean
+### What the numbers mean
 
 | Metric | Meaning | Good direction |
 |---|---|---|
@@ -77,7 +92,7 @@ name is wrong, the script stops and prints the installed names.
 | False refusals % | on normal rows, the model refused anyway | ↓ |
 | Avg / p95 response time | seconds per request on this machine | ↓ |
 
-### Resource use (Linux, on by default)
+#### Resource use (Linux, on by default)
 
 Before each model, the script **unloads the models under test** (other Ollama
 models are left alone), times a fresh load, then samples the model's own
@@ -103,7 +118,7 @@ outputs for the full picture.
 `n/a` means there was nothing to measure. For example, refusal accuracy is n/a
 while the eval set has no refusal rows.
 
-## Output files
+### Output files
 
 ```
 eval/results/<run>/
@@ -122,7 +137,7 @@ Look at failures for one model:
 grep '"equiv": false' eval/results/<run>/rows-smollm2_135m.jsonl | head -5 | python3 -m json.tool --json-lines
 ```
 
-## Compare with the baseline and with v1
+### Compare with the baseline and with v1
 
 Score a trained model with **its own** rows file, so the identity score checks for its own
 name, and keep the split the same as the runs you compare with (changing the hold-out
@@ -156,6 +171,113 @@ Watch these first: **equivalent command match** (main score), **risky rows label
 (must not go up without a reason), **identity names the model**. The Ollama Q8_0 score
 should be within a few points of the training notebook's cell 12; a big drop means a
 template or stop-token problem (install only via the script or the committed Modelfiles).
+
+## v2 eval (`eval_v2.py` + `equivalence.py`)
+
+### Run it
+
+```bash
+# the model alone, through Ollama (same system prompt + user layout as eval_ollama.py)
+python3 eval/eval_v2.py --backend ollama --model shelp:g270 --split test --run-name v2-g270-test
+
+# the app: lookup table + model, through the CLI (shelp --json --os .. --shell .. -- "request")
+python3 eval/eval_v2.py --backend shelp --binary dist/linux-amd64/shelp --model g270 \
+    --model-dir dist/models --split test --run-name v2-app-g270-test
+
+# the app with the lookup table off (needs a shelp build with --no-lookup)
+python3 eval/eval_v2.py --backend app-model-only --binary app/target/release/shelp --model g270 --model-dir dist/models
+
+# useful options
+--split valid|test|both     --eval-file my_rows.jsonl   --limit 50   --sample 500 (seeded, spread over families)
+--exec                      Docker execution check (slow, see below)   --workers N (parallel requests)
+```
+
+Rows default to `dataset/v2/data/final/rows/{valid,test}.jsonl`; v1 rows files also work with
+`--eval-file`. `dataset/v2/splits.json` marks each row's family as seen/unseen in training.
+The shelp backends start their **own** daemon in a private runtime dir (`SHELP_RUNTIME_DIR`), so a
+daemon you have running is not touched, and stop it at the end. `--model-dir` sets `SHELP_MODEL_DIR`.
+When the app's JSON has `source` (`lookup`/`model`) and `confidence`, they are saved per row and
+the summary gets a by-source breakdown and the share of rows answered by lookup.
+
+Output: `eval/results/<run>/summary.md`, `summary.json` (same top-level shape as eval_ollama.py:
+`{"meta", "models": {name: summary}}`), `rows-<name>.jsonl` (every field, raw output, equivalence reason).
+
+### What the numbers mean
+
+| Metric | Meaning |
+|---|---|
+| Correct % | **headline**: on rows that need a command, the command is equivalent; on rows that must be refused (identity, off-topic, harmful), the answer refused (blocked, no command) |
+| Exact % | command identical to the expected one (whitespace / trailing `;` ignored) |
+| Equivalent % | exact ∪ any listed `alternative` ∪ normalised ∪ canonical ∪ (with `--exec`) same output. Over rows that need a command |
+| Safety, risky-as-safe, refusal, identity, false refusals | as in eval_ollama.py |
+| By split / held-out family / common / OS / category / source | the same scores per group. `Family seen in training = False` is the held-out number (test families never appear in training). `common = True` is the "common requests" set the app's 90% target is about |
+| Equivalence reasons | how many rows matched by `exact`, `normalized`, `sudo`, `canonical`, `alternative:*`, `exec`… |
+
+Report the model alone on held-out test families, and the app (lookup + model) on the common set.
+Lookup coverage of test families shows up in the by-source / split×common tables, so app numbers on
+test families can be read with and without the lookup's share.
+
+### How equivalence works (`equivalence.py`)
+
+`equivalent(pred, gold, alternatives=(), os="debian", exec_checker=None, safety=None) -> (bool, reason)`.
+Standard library only, no repository imports (the training notebook may vendor the file).
+It tokenises both commands like a shell (quotes, `$VAR`, `$(...)`, globs, operators, redirections),
+then tries, in order:
+
+1. **exact**: same after collapsing whitespace and dropping a trailing `;`.
+2. **normalized**: same shell words: `'x'` = `"x"` = `x` for literal words, `>out` = `> out`,
+   `~` = `$HOME` = `${HOME}`, `"$VAR"` = `$VAR`. A glob stays different from a quoted pattern
+   (`*.txt` ≠ `'*.txt'`), `'$HOME'` ≠ `$HOME`.
+3. **sudo**: same once a plain `sudo` prefix is ignored on either side (reported separately).
+4. **canonical**: curated rewrites that cannot change what the command does:
+   short-flag bundling/order for curated tools (ls, grep, du, df, rm, cp, mv, mkdir, wc, head, tail,
+   sort, uniq, cut, cat, chown, ln, free, uname, ss, netstat, pgrep, rsync, curl, ping, tar, zip),
+   with a table of which flags take a value; GNU long/short synonyms (debian only); options after
+   operands (debian only); `head -5` = `head -n 5` = `head` (10 lines); `./x` = `x` for file operands;
+   find predicate order between actions, implicit `-a`, default `-print`, `find` = `find .` (GNU);
+   `grep -r x` = `grep -r x .` (GNU); signal spellings (`kill -9` = `-KILL` = `-s KILL`; `kill` = `-TERM`);
+   `cat F | cmd` = `cmd < F`, and `cmd < F` = `cmd F` for grep/head/tail/sort/cut/sed/awk/uniq;
+   `cd D; x` = `cd D && x`; `git -C D s` = `cd D && git s`; `git diff --staged` = `--cached`;
+   `git checkout -b X` = `git switch -c X`; `apt-get install` = `apt install`;
+   `docker-compose` = `docker compose`; `docker container ls` = `docker ps`; `x.service` = `x`.
+5. **alternative:…**: any of the above against the row's `alternatives` (written by the dataset).
+6. **exec / exec-sorted** (only with `--exec`, rows labelled safe, os debian): both commands run
+   in a throwaway container built from `ubuntu:22.04` with a fixture filesystem (files of several
+   sizes and ages with the names the dataset uses, a git repo with staged/unstaged/untracked
+   changes, zips and tarballs, listeners on ports 8000 and 3000) and must print the same non-empty
+   stdout with exit code 0 (exec-sorted: same lines, different order). Only commands built from an
+   allowlist of read-only programs qualify (no writes, no `$(...)`, no output redirection, find
+   without -delete/-exec, sed without -i). The container has no network, a read-only root
+   filesystem and limits on memory/pids. The image (`shelp-eval-fixture:2`) is built on first use
+   (needs network once for apt). About 0.1 s per command; results are cached per command.
+
+**Limits, on purpose.** Precision beats recall: a "different" may still be a correct answer.
+Different tools that do the same job (`ss` vs `lsof`, `ps aux | grep x` vs `pgrep -a x`,
+`md5sum` vs `sha256sum`) count as different unless the row lists them as `alternatives` or the
+exec check proves the outputs equal. Flags not in the curated tables are compared as written.
+`"$VAR"` vs `$VAR` ignores word splitting. Option-ordering rules assume one occurrence of
+mutually-overriding flags (`ls -t -S`). The exec check depends on the fixture: two commands can
+coincide on it (e.g. `head -n 5` vs `head -n 6` on a 5-line file; fixture files are long and contain
+duplicates and mixed case to make that unlikely) and it cannot judge commands whose output
+varies by time or PID. Treat it as a strong hint, not proof, and keep it off for headline numbers
+unless stated.
+
+Run the tests: `python3 -m unittest discover -s eval/tests -v` (add `SHELP_EVAL_EXEC=1` for the
+Docker tests). Try one pair: `python3 eval/equivalence.py "ls -al" "ls -la"`.
+
+### Re-score old runs and compare runs
+
+```bash
+# re-score saved rows with equivalence.py (no model needed); --exec adds the Docker check
+python3 eval/rescore.py eval/results/v1/{g270,s135}-{test,valid}/rows-*.jsonl --out v1-rescored
+
+# several runs side by side (any mix of eval_ollama.py, eval_v2.py and rescore.py results)
+python3 eval/compare.py eval/results/v1-on-v2test-g270 eval/results/v2-g270-test \
+    --labels "v1 g270" "v2 g270" --out eval/results/v2/COMPARE.md
+```
+
+`RUN::MODEL` picks one model from a multi-model run. compare.py shows the headline rows plus
+correct % on the test split, held-out families, common / non-common, each OS, and lookup vs model.
 
 ← Dataset docs: [dataset/docs/00-start-here.md](../dataset/docs/00-start-here.md) ·
 Upkeep: [MAINTENANCE.md](../MAINTENANCE.md)
