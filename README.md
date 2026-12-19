@@ -34,6 +34,8 @@ and are never committed. Steps are under [Quick start](#quick-start) and [Instal
 
 ## Demo
 
+![shelp turns "what is my ip address" into hostname -I, with a safety label and a one-line explanation](docs/media/demo.gif)
+
 ```console
 $ shelp what is my ip address
 hostname -I
