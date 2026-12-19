@@ -35,6 +35,7 @@ flowchart TD
 | 05 | [The notebook, cell by cell](guides/05-notebook-cells.md) | what every cell does, in plain words | read |
 | 06 | [GGUF and Ollama on your laptop](guides/06-gguf-and-ollama.md) | install the model in Ollama, test it, run our eval, optional 4-bit | 10 min |
 | 07 | [Troubleshooting](guides/07-troubleshooting.md) | error messages and their fixes | as needed |
+| 09 | [shelp-dataset-v2 on Kaggle](guides/09-v2-dataset-kaggle.md) | v2 LoRA run: upload `shelp-dataset-v2-kaggle.zip`, import `notebooks/v2/shelp_g270_lora_v2.ipynb`, HF_TOKEN secret, Save & Run All | 10 min + 4–8 h unattended |
 
 Do `shelp:s135` first. It's faster, needs no Hugging Face token, and shows you the whole
 process end to end. Then do `shelp:g270`.
@@ -47,12 +48,15 @@ training/
 ├── prompt_format.py               ✎ THE prompt layout: system prompt, os/shell/request, answer lines + parser.
 │                                    Used by dataset/ scripts, eval/eval_ollama.py and the notebooks (via the zip);
 │                                    app/src/prompt.rs is a byte-exact Rust copy. Change both or neither.
-├── guides/                        step-by-step guides 01–07
+├── guides/                        step-by-step guides 01–07, 09
 ├── notebooks/
 │   ├── shelp_s135_train.ipynb     ready to run on Kaggle or Colab
-│   └── shelp_g270_train.ipynb
+│   ├── shelp_g270_train.ipynb
+│   └── v2/shelp_g270_lora_v2.{py,ipynb}  v2 LoRA on shelp-dataset-v2 (guide 09); the .py is the source
 ├── scripts/
 │   ├── pack_dataset.py            dataset/data/variants → upload/shelp-data.zip
+│   ├── pack_v2_kaggle.py          dataset/shelp-dataset-v2/ → upload/shelp-dataset-v2-kaggle.zip (guide 09)
+│   ├── py_to_ipynb.py             percent-format .py → .ipynb (notebooks/v2/shelp_g270_lora_v2)
 │   ├── install_in_ollama.sh       .gguf → models/<slug>/ → ollama create → test → eval/results/
 │   ├── convert_to_gguf.sh         fallback: Hugging Face folder → models/<slug>/<slug>.gguf on the laptop
 │   ├── fix_gemma_gguf_tokenizer.py  v1 only: repairs the Gemma GGUF's tokenizer table (see guide 06)

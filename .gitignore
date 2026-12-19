@@ -91,6 +91,8 @@ app/.dev-env.sh
 /dataset/v2/catalog/
 /dataset/v2/splits.json
 /dataset/v2/verify/*.json
+# shelp-dataset-v2 bundle, unzipped (209 MB), for notebooks/v2/shelp_g270_lora_v2 (training/guides/09)
+/dataset/shelp-dataset-v2/
 /training/upload/
 *.zip
 *.parquet
