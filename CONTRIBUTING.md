@@ -9,6 +9,19 @@ Thanks for helping. shelp has two halves that change at different speeds:
 Most useful contributions right now are **dataset rows** (new tasks and better phrasings):
 the v1 models are weakest on tasks they have never seen.
 
+## Repository layout
+
+| Path | What |
+|---|---|
+| [`app/`](app/) | The Rust crate: CLI, daemon, inference, shell hooks ([design notes](app/DESIGN.md)) |
+| [`packaging/`](packaging/) | `.deb` builders, macOS `.pkg` and tarball, Homebrew tap formula (tap not published yet), `install.sh`, license texts |
+| [`dataset/`](dataset/) | Seeds and scripts that build the training data ([v1](dataset/README.md), [v2](dataset/v2/README.md)); the generated data is not in git |
+| [`training/`](training/) | Fine-tuning notebooks and GGUF conversion scripts |
+| [`eval/`](eval/) | Evaluation code and results |
+| [`models/`](models/) | Modelfiles, model cards, `download.sh` (weights live on Hugging Face) |
+| [`docs/`](docs/) | [Install](docs/INSTALL.md), [Usage](docs/USAGE.md), [Models](docs/MODELS.md), [Evaluation](docs/EVALUATION.md), [Releasing](docs/RELEASING.md), [data and models policy](docs/DATA_AND_MODELS.md), demo GIF and its recording script |
+| [`.github/workflows/`](.github/workflows/) | CI and the release pipeline |
+
 ## App: development setup
 
 You need:
@@ -118,8 +131,8 @@ datasets and per-row eval outputs are ignored by `.gitignore` and must not be co
 files are published on Hugging Face (https://huggingface.co/Kanai2003/shelp); `models/download.sh`
 and `packaging/stage-models.sh` fetch them. Eval runs commit only their `summary.md` /
 `summary.json` under `eval/results/`. Release packages (`.deb`, `.pkg`, tarball) are built by
-the Release workflow, which a maintainer starts by hand from the Actions tab (see README,
-"Maintainers: releasing"), and published on GitHub Releases; `dist/` is never committed. CI on
+the Release workflow, which a maintainer starts by hand from the Actions tab (see
+[docs/RELEASING.md](docs/RELEASING.md)), and published on GitHub Releases; `dist/` is never committed. CI on
 pushes and pull requests only tests.
 
 ## Packaging
@@ -141,7 +154,7 @@ works on Ubuntu 22.04+ and Debian 12+), then `packaging/deb/build-deb.sh` and
 - Model or license changes need a maintainer's review of the license files in
   `packaging/licenses/`.
 - By contributing you agree that your contribution is dual-licensed under MIT OR Apache-2.0, like the rest of this
-  repository (model weights keep their own terms, see the README).
+  repository (model weights keep their own terms, see [docs/MODELS.md](docs/MODELS.md)).
 
 ## Code of conduct
 

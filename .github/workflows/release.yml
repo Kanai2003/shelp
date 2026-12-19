@@ -605,7 +605,7 @@ jobs:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           if [ -n "$TAP_TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"
-          else echo "::notice::HOMEBREW_TAP_TOKEN is not set; update the tap by hand (see README)."
+          else echo "::notice::HOMEBREW_TAP_TOKEN is not set; update the tap by hand (see docs/RELEASING.md)."
                echo "present=false" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/checkout@v5

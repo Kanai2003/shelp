@@ -420,9 +420,9 @@ Checklist:
 - [ ] eval summaries committed; model cards (`models/<slug>/README.md`) updated with the new
       numbers and SHA-256; release tagged (section 10)
 - [ ] GGUFs + `SHA256SUMS` uploaded to Hugging Face (https://huggingface.co/Kanai2003/shelp:
-      `packaging/stage-hf.sh`, then `hf upload`; README "Maintainers: releasing", step 1)
+      `packaging/stage-hf.sh`, then `hf upload`; [docs/RELEASING.md](docs/RELEASING.md), step 1)
 - [ ] app release: `app/Cargo.toml` version bumped, CHANGELOG section added, merged to `main`,
-      then **Actions > Release > Run workflow** by hand (README "Maintainers: releasing",
+      then **Actions > Release > Run workflow** by hand ([docs/RELEASING.md](docs/RELEASING.md),
       step 2, explains each option). Nothing releases on a push to `main` or a tag push.
 
 ---
