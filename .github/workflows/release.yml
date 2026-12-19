@@ -37,12 +37,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # ubuntu-22.04: older glibc, so the binary runs on more distros.
-          - arch: amd64
-            runner: ubuntu-22.04
-          - arch: arm64
-            runner: ubuntu-22.04-arm
+        # ubuntu-22.04: older glibc, so the binary runs on more distros. GitHub's arm64 Linux
+        # runners (ubuntu-22.04-arm) are free only for public repositories, so arm64 is built
+        # only once the repository is public; amd64 and macOS always are.
+        include: ${{ fromJSON(github.event.repository.private && '[{"arch":"amd64","runner":"ubuntu-22.04"}]' || '[{"arch":"amd64","runner":"ubuntu-22.04"},{"arch":"arm64","runner":"ubuntu-22.04-arm"}]') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -222,11 +220,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-22.04
-          - arch: arm64
-            runner: ubuntu-22.04-arm
+        include: ${{ fromJSON(github.event.repository.private && '[{"arch":"amd64","runner":"ubuntu-22.04"}]' || '[{"arch":"amd64","runner":"ubuntu-22.04"},{"arch":"arm64","runner":"ubuntu-22.04-arm"}]') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -422,8 +416,11 @@ jobs:
         run: |
           cp packaging/install.sh dist/install.sh
           cd dist
-          files=(shelp_amd64.deb shelp_arm64.deb shelp-model-g270-v2_all.deb shelp-model-s135_all.deb
+          files=(shelp_amd64.deb shelp-model-g270-v2_all.deb shelp-model-s135_all.deb
                  shelp-macos-arm64.pkg shelp-macos-arm64.tar.gz install.sh)
+          # arm64 is only built while the repository is public (see build-linux).
+          if [ -f shelp_arm64.deb ]; then files=(shelp_arm64.deb "${files[@]}")
+          else echo "::notice::shelp_arm64.deb not built (private repository); releasing without it"; fi
           for f in "${files[@]}"; do
             [ -f "$f" ] || { echo "::error::missing asset $f"; exit 1; }
           done
@@ -487,9 +484,10 @@ jobs:
           PRERELEASE: ${{ steps.meta.outputs.prerelease }}
           TITLE: ${{ steps.meta.outputs.title }}
         run: |
-          assets=(dist/shelp_amd64.deb dist/shelp_arm64.deb dist/shelp-model-g270-v2_all.deb
+          assets=(dist/shelp_amd64.deb dist/shelp-model-g270-v2_all.deb
                   dist/shelp-model-s135_all.deb dist/shelp-macos-arm64.pkg dist/shelp-macos-arm64.tar.gz
                   dist/install.sh dist/SHA256SUMS)
+          [ -f dist/shelp_arm64.deb ] && assets+=(dist/shelp_arm64.deb)
           flags=()
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
