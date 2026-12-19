@@ -19,7 +19,7 @@ tags:
 
 # shelp-g270 (v1, preview)
 
-`shelp:g270` is the default model of [shelp](https://github.com/shelp-cli/shelp), an offline
+`shelp:g270` is the default model of [shelp](https://github.com/Kanai2003/shelp), an offline
 command-line helper: you type `shelp "ip address"` and it suggests **one** shell command, a
 safety label and a one-line explanation. It is a full fine-tune of
 [google/gemma-3-270m-it](https://huggingface.co/google/gemma-3-270m-it) (Gemma 3, 270M

@@ -16,7 +16,7 @@ model behind it is a small fine-tuned LLM, in two variants:
 | **`shelp:s135`** (small) | SmolLM2-135M-Instruct | `shelp:s135` | `shelp-s135` | `shelp-s135.gguf` |
 
 **Big files live in GitHub releases, never in git.** The GGUFs (and their `SHA256SUMS`) are
-assets of the release `models-v1` at https://github.com/shelp-cli/shelp; the app packages
+assets of the release `models-v1` at https://github.com/Kanai2003/shelp; the app packages
 (`.deb`, macOS tarball) are assets of `v0.1.0`. `models/download.sh` fetches and verifies
 the GGUFs.
 
@@ -465,7 +465,7 @@ Rules for every change:
 
 ## 10. Git habits
 
-The repository is meant for https://github.com/shelp-cli/shelp. Until it is pushed it is
+The repository is meant for https://github.com/Kanai2003/shelp. Until it is pushed it is
 local only. Big files never go into git: they are GitHub release assets (see the table at the top).
 
 | Commit | Don't commit (ignored) |

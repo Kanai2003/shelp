@@ -23,8 +23,8 @@ app are a preview (v1).
 Supported: Ubuntu 22.04 or newer, Debian 12 or newer (amd64, arm64).
 
 ```sh
-curl -LO https://github.com/shelp-cli/shelp/releases/latest/download/shelp_amd64.deb
-curl -LO https://github.com/shelp-cli/shelp/releases/latest/download/shelp-model-g270_all.deb
+curl -LO https://github.com/Kanai2003/shelp/releases/latest/download/shelp_amd64.deb
+curl -LO https://github.com/Kanai2003/shelp/releases/latest/download/shelp-model-g270_all.deb
 sudo apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb
 ```
 
@@ -88,8 +88,10 @@ Notes:
 
 ## Licenses
 
-Shared license texts live in `packaging/licenses/` (also used by Homebrew):
-`SHELP_LICENSE.txt` (MIT text; shelp is MIT OR Apache-2.0 and the copyright files reference /usr/share/common-licenses/Apache-2.0), `LLAMA_CPP_LICENSE.txt` (MIT, The ggml authors),
+shelp itself is MIT OR Apache-2.0: the copyright files embed the root `LICENSE-MIT` and
+reference `/usr/share/common-licenses/Apache-2.0`. Shared third-party texts live in
+`packaging/licenses/` (also used by Homebrew and the macOS package):
+`LLAMA_CPP_LICENSE.txt` (MIT, The ggml authors),
 `GEMMA_NOTICE.txt`, `GEMMA_TERMS_OF_USE.txt`, `GEMMA_PROHIBITED_USE_POLICY.txt`,
 `SMOLLM2_LICENSE.txt` (Apache-2.0 + modification notice).
 
@@ -108,7 +110,7 @@ Goal: `sudo apt install shelp` with automatic updates.
   Launchpad's builders (no network during build), so the Rust + vendored
   llama.cpp build needs every crate vendored, and the 145-290 MB model blobs
   would have to be uploaded as source. Impractical.
-- **Recommended: a signed apt repo on GitHub Pages** (`shelp-cli.github.io/apt`)
+- **Recommended: a signed apt repo on GitHub Pages** (`kanai2003.github.io/apt`)
   or a hosted service (Cloudsmith, packagecloud; both have free OSS tiers and
   handle large files better than Pages, which has a 100 MB per-file limit, so
   the model .debs would have to stay on GitHub Releases or a hosted service).
@@ -116,7 +118,7 @@ Goal: `sudo apt install shelp` with automatic updates.
 Steps with reprepro:
 
 1. Create a dedicated signing key (no personal identity):
-   `gpg --quick-gen-key "shelp apt repository <shelp-cli@users.noreply.github.com>" rsa4096 sign 3y`
+   `gpg --quick-gen-key "shelp apt repository <Kanai2003@users.noreply.github.com>" rsa4096 sign 3y`
    and export the public key: `gpg --export KEYID > shelp-archive-keyring.gpg`.
    Keep the private key only as a CI secret.
 2. `conf/distributions`:
@@ -132,9 +134,9 @@ Steps with reprepro:
 4. Users:
    ```sh
    sudo install -d -m 0755 /etc/apt/keyrings
-   curl -fsSL https://shelp-cli.github.io/apt/shelp-archive-keyring.gpg \
+   curl -fsSL https://kanai2003.github.io/apt/shelp-archive-keyring.gpg \
      | sudo tee /etc/apt/keyrings/shelp-archive-keyring.gpg >/dev/null
-   echo "deb [signed-by=/etc/apt/keyrings/shelp-archive-keyring.gpg] https://shelp-cli.github.io/apt stable main" \
+   echo "deb [signed-by=/etc/apt/keyrings/shelp-archive-keyring.gpg] https://kanai2003.github.io/apt stable main" \
      | sudo tee /etc/apt/sources.list.d/shelp.list
    sudo apt update && sudo apt install shelp     # pulls shelp-model-g270 automatically
    ```

@@ -25,13 +25,13 @@
 #   usr/local/share/shelp/uninstall.sh              (copy of packaging/macos/uninstall.sh)
 #   usr/local/share/doc/shelp/{README.md, LICENSE-MIT, LICENSE-APACHE, GEMMA_NOTICE.txt, GEMMA_TERMS_OF_USE.txt,
 #       GEMMA_PROHIBITED_USE_POLICY.txt, LLAMA_CPP_LICENSE.txt, THIRD_PARTY_LICENSES.md}
-# Package identifier io.github.shelp-cli.shelp, install location /, arm64 only, macOS 13+.
+# Package identifier io.github.kanai2003.shelp, install location /, arm64 only, macOS 13+.
 # Exit codes: 0 ok, 1 error, 2 usage.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-IDENT="io.github.shelp-cli.shelp"
+IDENT="io.github.kanai2003.shelp"
 MIN_MACOS="13.0"
 BINARY="" MODEL_DIR="" VERSION="" OUT="dist" SIGN="" DRY=0 STAGE_DIR=""
 
@@ -149,11 +149,11 @@ cat > "$R/readme.html" <<'EOF'
 <h3>Optional smaller model (s135)</h3>
 <pre>mkdir -p ~/.local/share/shelp/models
 curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-  https://github.com/shelp-cli/shelp/releases/download/models-v1/shelp-s135.gguf
+  https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-s135.gguf
 shelp --model s135 what is my ip address</pre>
 <h3>Uninstall</h3>
 <pre>sudo /usr/local/share/shelp/uninstall.sh</pre>
-<p>More: https://github.com/shelp-cli/shelp</p>
+<p>More: https://github.com/Kanai2003/shelp</p>
 </body></html>
 EOF
 {

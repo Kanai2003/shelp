@@ -9,13 +9,13 @@
 #   -y, --yes   do not ask for confirmation
 #
 # Removes /usr/local/bin/shelp, /usr/local/share/shelp (the bundled model and this script),
-# /usr/local/share/doc/shelp, then runs `pkgutil --forget io.github.shelp-cli.shelp`.
+# /usr/local/share/doc/shelp, then runs `pkgutil --forget io.github.kanai2003.shelp`.
 # Does NOT touch Homebrew installs, ~/.config/shelp, ~/.local/share/shelp, or the
 # `eval "$(shelp init zsh)"` line in your shell rc file (remove that yourself).
 # Exit codes: 0 ok, 1 error, 2 usage.
 set -eu
 
-IDENT="io.github.shelp-cli.shelp"
+IDENT="io.github.kanai2003.shelp"
 DRY=0
 YES=0
 for a in "$@"; do

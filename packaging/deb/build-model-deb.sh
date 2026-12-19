@@ -80,8 +80,8 @@ if [ "$MODEL" = g270 ]; then
   cat <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: shelp-g270
-Upstream-Contact: https://github.com/shelp-cli/shelp/issues
-Source: https://github.com/shelp-cli/shelp/releases/tag/models-v1
+Upstream-Contact: https://github.com/Kanai2003/shelp/issues
+Source: https://github.com/Kanai2003/shelp/releases/tag/models-v1
 Disclaimer: $MODNOTE.
  .
  Gemma is provided under and subject to the Gemma Terms of Use found at
@@ -112,7 +112,7 @@ EOF
   indent "$LICENSES/GEMMA_PROHIBITED_USE_POLICY.txt"
   echo
   echo "License: MIT"
-  indent "$LICENSES/SHELP_LICENSE.txt" | sed '1,4d'
+  indent "$REPO/LICENSE-MIT" | sed '1,4d'
   echo
   cat <<'APACHE'
 License: Apache-2.0
@@ -158,8 +158,8 @@ EOF
   cat > "$DOC/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: shelp-s135
-Upstream-Contact: https://github.com/shelp-cli/shelp/issues
-Source: https://github.com/shelp-cli/shelp/releases/tag/models-v1
+Upstream-Contact: https://github.com/Kanai2003/shelp/issues
+Source: https://github.com/Kanai2003/shelp/releases/tag/models-v1
 Disclaimer: $MODNOTE.
 
 Files: usr/share/shelp/models/shelp-s135.gguf
@@ -191,7 +191,7 @@ License: Apache-2.0
 
 License: MIT
 EOF
-  indent "$LICENSES/SHELP_LICENSE.txt" | sed '1,4d' >> "$DOC/copyright"
+  indent "$REPO/LICENSE-MIT" | sed '1,4d' >> "$DOC/copyright"
 fi
 chmod 0644 "$DOC/copyright"
 
@@ -208,7 +208,7 @@ $MODNOTE.
 sha256: $SHA
 
 License: see /usr/share/doc/$PKG/copyright and NOTICE.
-Project: https://github.com/shelp-cli/shelp
+Project: https://github.com/Kanai2003/shelp
 EOF
 chmod 0644 "$DOC/README"
 
@@ -224,7 +224,7 @@ $PKG ($DEBVER) unstable; urgency=medium
 
   * Package the models-v1 shelp-$MODEL.gguf (preview).
 
- -- shelp maintainers <shelp-cli@users.noreply.github.com>  $DATE
+ -- shelp maintainers <Kanai2003@users.noreply.github.com>  $DATE
 EOF
 gzip -9n -c "$WORK/changelog" > "$DOC/changelog.Debian.gz"
 chmod 0644 "$DOC/changelog.Debian.gz"
@@ -234,12 +234,12 @@ cat > "$ROOT/DEBIAN/control" <<EOF
 Package: $PKG
 Version: $DEBVER
 Architecture: all
-Maintainer: shelp maintainers <shelp-cli@users.noreply.github.com>
+Maintainer: shelp maintainers <Kanai2003@users.noreply.github.com>
 Installed-Size: $SIZE
 Enhances: shelp
 Section: utils
 Priority: optional
-Homepage: https://github.com/shelp-cli/shelp
+Homepage: https://github.com/Kanai2003/shelp
 Description: $SHORT
 $LONG
 EOF

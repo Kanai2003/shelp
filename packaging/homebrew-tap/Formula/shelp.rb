@@ -1,7 +1,7 @@
 class Shelp < Formula
   desc "Turn plain-English requests into shell commands with a tiny local model"
-  homepage "https://github.com/shelp-cli/shelp"
-  url "https://github.com/shelp-cli/shelp/releases/download/v0.1.0/shelp-macos-arm64.tar.gz"
+  homepage "https://github.com/Kanai2003/shelp"
+  url "https://github.com/Kanai2003/shelp/releases/download/v0.1.0/shelp-macos-arm64.tar.gz"
   version "0.1.0"
   sha256 "REPLACE_WITH_TARBALL_SHA256"
   license any_of: ["MIT", "Apache-2.0"]
@@ -16,7 +16,7 @@ class Shelp < Formula
 
   # The default model (Gemma 3 270M fine-tune). Gemma Terms of Use apply to it.
   resource "model-g270" do
-    url "https://github.com/shelp-cli/shelp/releases/download/models-v1/shelp-g270.gguf"
+    url "https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-g270.gguf"
     sha256 "a59c757baed03253872a34f4a840e381da97bd40dd941c2fd0a8dd31c97675b2"
   end
 
@@ -45,7 +45,7 @@ class Shelp < Formula
       Optional smaller model (s135, SmolLM2-135M fine-tune, Apache-2.0):
         mkdir -p ~/.local/share/shelp/models
         curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \\
-          https://github.com/shelp-cli/shelp/releases/download/models-v1/shelp-s135.gguf
+          https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-s135.gguf
         shelp --model s135 what is my ip address
     EOS
   end

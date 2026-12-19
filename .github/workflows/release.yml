@@ -29,8 +29,8 @@ env:
 
 jobs:
   build-linux:
-    # Only in the public home (shelp-cli org); never on forks or the private staging repo.
-    if: github.repository_owner == 'shelp-cli'
+    # Only in the home repository (Kanai2003/shelp); never on forks.
+    if: github.repository_owner == 'Kanai2003'
     name: Build Linux ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -109,8 +109,8 @@ jobs:
           retention-days: 7
 
   build-macos:
-    # Only in the public home (shelp-cli org); never on forks or the private staging repo.
-    if: github.repository_owner == 'shelp-cli'
+    # Only in the home repository (Kanai2003/shelp); never on forks.
+    if: github.repository_owner == 'Kanai2003'
     name: Build macOS arm64
     runs-on: macos-14
     env:
@@ -175,8 +175,8 @@ jobs:
           retention-days: 7
 
   models:
-    # Only in the public home (shelp-cli org); never on forks or the private staging repo.
-    if: github.repository_owner == 'shelp-cli'
+    # Only in the home repository (Kanai2003/shelp); never on forks.
+    if: github.repository_owner == 'Kanai2003'
     name: Model packages
     runs-on: ubuntu-22.04
     steps:
@@ -360,7 +360,7 @@ jobs:
       - name: Install the .pkg
         run: |
           sudo installer -pkg dist/shelp-macos-arm64.pkg -target /
-          pkgutil --pkg-info io.github.shelp-cli.shelp
+          pkgutil --pkg-info io.github.kanai2003.shelp
           ls -l /usr/local/bin/shelp /usr/local/share/shelp/models/shelp-g270.gguf
 
       - name: Ask with the installed .pkg (bundled g270)
@@ -383,7 +383,7 @@ jobs:
           if [ -e /usr/local/bin/shelp ] || [ -e /usr/local/share/shelp ]; then
             echo "::error::files left behind after uninstall"; exit 1
           fi
-          if pkgutil --pkg-info io.github.shelp-cli.shelp >/dev/null 2>&1; then
+          if pkgutil --pkg-info io.github.kanai2003.shelp >/dev/null 2>&1; then
             echo "::error::package receipt still present"; exit 1
           fi
 
@@ -470,7 +470,7 @@ jobs:
           sudo installer -pkg shelp-macos-arm64.pkg -target /
           ```
 
-          Also available: Homebrew (`brew tap shelp-cli/tap && brew install shelp`), and `install.sh` (`curl -fsSL https://github.com/shelp-cli/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model. `shelp-macos-arm64.tar.gz` is the binary without a model, used by Homebrew.
+          Also available: Homebrew (`brew tap kanai2003/tap && brew install shelp`), and `install.sh` (`curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh`). `shelp-model-s135_all.deb` is an optional smaller model. `shelp-macos-arm64.tar.gz` is the binary without a model, used by Homebrew.
 
           Model weights: `shelp-model-g270` (and the model in the .pkg) is a modified derivative of Gemma 3 270M. Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy. `shelp-model-s135` is derived from SmolLM2-135M-Instruct (Apache-2.0).
 
@@ -501,7 +501,7 @@ jobs:
   tap-update:
     name: Update Homebrew tap
     needs: publish
-    if: github.repository_owner == 'shelp-cli' && needs.publish.outputs.prerelease != 'true'
+    if: github.repository_owner == 'Kanai2003' && needs.publish.outputs.prerelease != 'true'
     runs-on: macos-14
     steps:
       - name: Check for tap token
@@ -522,7 +522,7 @@ jobs:
       - uses: actions/checkout@v5
         if: steps.token.outputs.present == 'true'
         with:
-          repository: shelp-cli/homebrew-tap
+          repository: Kanai2003/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
 

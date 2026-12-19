@@ -9,7 +9,7 @@
 #   2. local repo build          models/shelp-<m>/... or dataset/models/shelp-<m>/...
 #                                g270: ONLY shelp-g270-fixed.gguf (the local shelp-g270.gguf
 #                                has a broken tokenizer and is never used); s135: shelp-s135.gguf
-#   3. GitHub release models-v1  https://github.com/shelp-cli/shelp/releases/download/models-v1/
+#   3. GitHub release models-v1  https://github.com/Kanai2003/shelp/releases/download/models-v1/
 #                                verified against that release's SHA256SUMS
 # --download skips step 2 (CI-style: release assets only).
 # Files are hard-linked when on the same filesystem, else copied.
@@ -17,7 +17,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-RELEASE_URL="${SHELP_MODELS_URL:-https://github.com/shelp-cli/shelp/releases/download/models-v1}"
+RELEASE_URL="${SHELP_MODELS_URL:-https://github.com/Kanai2003/shelp/releases/download/models-v1}"
 
 FROM_DIR=""
 OUT="$REPO/dist/models"

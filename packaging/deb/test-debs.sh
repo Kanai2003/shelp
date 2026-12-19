@@ -54,8 +54,8 @@ for deb in "${DEBS[@]}"; do
   for f in Package Version Architecture Maintainer Installed-Size Section Priority Homepage Description; do
     check "control has $f" test -n "$(field "$deb" "$f")"
   done
-  check "maintainer is the project address" test "$(field "$deb" Maintainer)" = "shelp maintainers <shelp-cli@users.noreply.github.com>"
-  check "homepage under github.com/shelp-cli" grep -q '^https://github.com/shelp-cli/' <<<"$(field "$deb" Homepage)"
+  check "maintainer is the project address" test "$(field "$deb" Maintainer)" = "shelp maintainers <Kanai2003@users.noreply.github.com>"
+  check "homepage under github.com/Kanai2003" grep -q '^https://github.com/Kanai2003/' <<<"$(field "$deb" Homepage)"
   check "description says preview" grep -qi preview <<<"$(field "$deb" Description)"
   check "data owned by root:root" bash -c "! dpkg-deb -c '$deb' | awk '{print \$2}' | grep -qv '^root/root\$'"
   check "only files under /usr" bash -c "! dpkg-deb -c '$deb' | awk '{print \$6}' | grep -Ev '^\./(usr(/.*)?)?\$' | grep -q ."
@@ -73,7 +73,7 @@ for deb in "${DEBS[@]}"; do
   check "changelog.Debian.gz valid gzip" gzip -t "$doc/changelog.Debian.gz"
   check "changelog version matches" bash -c "zcat '$doc/changelog.Debian.gz' | head -1 | grep -qF '$pkg ($(field "$deb" Version))'"
   check "README present" test -f "$doc/README"
-  check "no personal names" bash -c "! grep -rIil 'kanai' '$root' '$root/DEBIAN'"
+  check "no personal names" bash -c "! grep -rIilE 'kanailal|manna' '$root' '$root/DEBIAN'"
 
   case "$pkg" in
     shelp)

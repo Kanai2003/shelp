@@ -19,7 +19,7 @@ tags:
 
 # shelp-s135 (v1, preview)
 
-`shelp:s135` is the small, fast model of [shelp](https://github.com/shelp-cli/shelp), an
+`shelp:s135` is the small, fast model of [shelp](https://github.com/Kanai2003/shelp), an
 offline command-line helper: you type `shelp "ip address"` and it suggests **one** shell
 command, a safety label and a one-line explanation. It is a full fine-tune of
 [HuggingFaceTB/SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct)

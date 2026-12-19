@@ -1,18 +1,18 @@
 # shelp Homebrew tap
 
-Homebrew formula for [shelp](https://github.com/shelp-cli/shelp): type what you want in plain
+Homebrew formula for [shelp](https://github.com/Kanai2003/shelp): type what you want in plain
 English, get one shell command back, with a safety label and a short explanation. A tiny
 fine-tuned model runs locally; nothing leaves your machine.
 
 **Apple Silicon (arm64) macOS only for now.** Homebrew is one option; the main macOS download is
 the installer package `shelp-macos-arm64.pkg` on the
-[release page](https://github.com/shelp-cli/shelp/releases). On Debian/Ubuntu use the `.deb`
+[release page](https://github.com/Kanai2003/shelp/releases). On Debian/Ubuntu use the `.deb`
 packages from the same page or the install script below. Install shelp one way only.
 
 ## Install
 
 ```sh
-brew tap shelp-cli/tap
+brew tap kanai2003/tap
 brew install shelp
 ```
 
@@ -22,7 +22,7 @@ This installs the `shelp` binary and the default model `shelp-g270.gguf`
 Or, with the universal install script (uses Homebrew when it is there):
 
 ```sh
-curl -fsSL https://github.com/shelp-cli/shelp/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
 ```
 
 ## Use
@@ -55,7 +55,7 @@ Open a new terminal afterwards.
 ```sh
 mkdir -p ~/.local/share/shelp/models
 curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-  https://github.com/shelp-cli/shelp/releases/download/models-v1/shelp-s135.gguf
+  https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-s135.gguf
 shelp --model s135 what is my ip address
 ```
 
@@ -63,7 +63,7 @@ shelp --model s135 what is my ip address
 
 ```sh
 brew update && brew upgrade shelp
-brew uninstall shelp && brew untap shelp-cli/tap
+brew uninstall shelp && brew untap kanai2003/tap
 ```
 
 Files you added yourself (`~/.local/share/shelp`, `~/.config/shelp`) are not removed by Homebrew;

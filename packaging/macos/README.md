@@ -5,15 +5,15 @@ Apple Silicon (arm64) only, macOS 13 or newer.
 | Way | What you get | Use it when |
 |---|---|---|
 | **`shelp-macos-arm64.pkg`** (main) | `/usr/local/bin/shelp` + the g270 model, one double-click | most people |
-| Homebrew: `brew tap shelp-cli/tap && brew install shelp` | `$(brew --prefix)/bin/shelp` + model | you manage tools with Homebrew |
-| `curl -fsSL https://github.com/shelp-cli/shelp/releases/latest/download/install.sh \| sh` | Homebrew if present, else `~/.local` (no sudo) | scripted / no admin rights |
+| Homebrew: `brew tap kanai2003/tap && brew install shelp` | `$(brew --prefix)/bin/shelp` + model | you manage tools with Homebrew |
+| `curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh \| sh` | Homebrew if present, else `~/.local` (no sudo) | scripted / no admin rights |
 
 Install only one of them. If you have both, whichever `bin` comes first on your `PATH` wins
 (`which -a shelp` shows them).
 
 ## Installing the .pkg
 
-1. Download `shelp-macos-arm64.pkg` from https://github.com/shelp-cli/shelp/releases/latest.
+1. Download `shelp-macos-arm64.pkg` from https://github.com/Kanai2003/shelp/releases/latest.
 2. Double-click it. **v0.1.0 is not signed or notarized yet**, so macOS blocks it the first time
    ("Apple could not verify ..." / "cannot be opened"). Click **Done** (not "Move to Trash").
 3. Open **System Settings > Privacy & Security**, scroll to the message about
@@ -49,7 +49,7 @@ Optional smaller model (s135):
 ```sh
 mkdir -p ~/.local/share/shelp/models
 curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-  https://github.com/shelp-cli/shelp/releases/download/models-v1/shelp-s135.gguf
+  https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-s135.gguf
 shelp --model s135 what is my ip address
 ```
 
@@ -59,9 +59,9 @@ shelp --model s135 what is my ip address
 sudo /usr/local/share/shelp/uninstall.sh
 ```
 
-It removes the files above and runs `pkgutil --forget io.github.shelp-cli.shelp`. Remove the
+It removes the files above and runs `pkgutil --forget io.github.kanai2003.shelp`. Remove the
 `eval "$(shelp init zsh)"` line from `~/.zshrc` yourself. (Homebrew: `brew uninstall shelp &&
-brew untap shelp-cli/tap`.)
+brew untap kanai2003/tap`.)
 
 ## The tarball
 

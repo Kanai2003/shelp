@@ -1,8 +1,8 @@
 #!/bin/sh
 # shelp installer (POSIX sh).
 #
-#   curl -fsSL https://github.com/shelp-cli/shelp/releases/latest/download/install.sh | sh
-#   curl -fsSL https://github.com/shelp-cli/shelp/releases/latest/download/install.sh | sh -s -- --with-s135 -y
+#   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --with-s135 -y
 #
 # NOTE FOR CI: this file must be uploaded as a release asset named `install.sh` on every
 # shelp release, so the .../releases/latest/download/install.sh URL above works.
@@ -14,7 +14,7 @@
 #   --dry-run      print what would be done; download and change nothing
 #   -h, --help     this help
 # Environment:
-#   SHELP_BASE_URL  releases base URL (default https://github.com/shelp-cli/shelp/releases);
+#   SHELP_BASE_URL  releases base URL (default https://github.com/Kanai2003/shelp/releases);
 #                   assets are fetched from $SHELP_BASE_URL/latest/download/<name>,
 #                   $SHELP_BASE_URL/download/v<version>/<name> and $SHELP_BASE_URL/download/models-v1/<name>
 #   SHELP_PREFIX    install prefix for the non-packaged installs (default ~/.local)
@@ -26,20 +26,20 @@
 #     (+ shelp-model-s135_all.deb) and SHA256SUMS, checks them, runs
 #     `sudo apt install ./shelp_<arch>.deb ./shelp-model-g270_all.deb`.
 #   Other Linux amd64/arm64: unpacks the same .deb files with dpkg-deb into ~/.local.
-#   macOS Apple Silicon: `brew tap shelp-cli/tap && brew install shelp` if brew exists, else
+#   macOS Apple Silicon: `brew tap kanai2003/tap && brew install shelp` if brew exists, else
 #     the tarball + model from the release into ~/.local.
 # Exit codes: 0 ok (or command printed for you to run), 1 error / unsupported, 2 usage.
 
 set -eu
 
-BASE_URL="${SHELP_BASE_URL:-https://github.com/shelp-cli/shelp/releases}"
+BASE_URL="${SHELP_BASE_URL:-https://github.com/Kanai2003/shelp/releases}"
 BASE_URL="${BASE_URL%/}"
 VERSION="${SHELP_VERSION:-latest}"
 WITH_S135="${SHELP_WITH_S135:-0}"
 PREFIX="${SHELP_PREFIX:-$HOME/.local}"
 YES=0
 DRY=0
-TAP="shelp-cli/tap"
+TAP="kanai2003/tap"
 TMP=""
 
 say() { printf '%s\n' "$*"; }

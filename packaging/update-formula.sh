@@ -15,7 +15,7 @@
 #   --model-from-release    SHA256SUMS of release models-v1 (downloads the gguf if it is not listed)
 # Other:
 #   --tap-dir DIR           tap checkout holding Formula/shelp.rb (default: packaging/homebrew-tap)
-#   --repo OWNER/NAME       GitHub repo for release URLs (default: shelp-cli/shelp)
+#   --repo OWNER/NAME       GitHub repo for release URLs (default: Kanai2003/shelp)
 #
 # Rewrites in Formula/shelp.rb: the stable url (v<version>), `version`, the stable sha256 and the
 # sha256 inside `resource "model-g270"`. Idempotent: running it twice gives the same file.
@@ -23,7 +23,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="" TAP_DIR="$ROOT/packaging/homebrew-tap" REPO="shelp-cli/shelp"
+VERSION="" TAP_DIR="$ROOT/packaging/homebrew-tap" REPO="Kanai2003/shelp"
 TAR_MODE="release" TAR_ARG="" MODEL_MODE="auto" MODEL_ARG=""
 PLACEHOLDER="REPLACE_WITH_TARBALL_SHA256"
 TARBALL_NAME="shelp-macos-arm64.tar.gz" MODEL_NAME="shelp-g270.gguf"

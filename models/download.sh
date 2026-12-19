@@ -22,13 +22,13 @@
 # moved into place; a mismatch deletes the download and exits non-zero.
 #
 # Environment (mainly for testing and mirrors):
-#   SHELP_MODELS_BASE_URL  release base URL   (default https://github.com/shelp-cli/shelp/releases/download/models-v1)
+#   SHELP_MODELS_BASE_URL  release base URL   (default https://github.com/Kanai2003/shelp/releases/download/models-v1)
 #   SHELP_MODELS_HF_BASE   Hugging Face base  (default https://huggingface.co/shelp-cli)
 #
 # Needs: curl or wget, and sha256sum or shasum. POSIX sh.
 set -eu
 
-BASE_URL="${SHELP_MODELS_BASE_URL:-https://github.com/shelp-cli/shelp/releases/download/models-v1}"
+BASE_URL="${SHELP_MODELS_BASE_URL:-https://github.com/Kanai2003/shelp/releases/download/models-v1}"
 HF_BASE="${SHELP_MODELS_HF_BASE:-https://huggingface.co/shelp-cli}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 

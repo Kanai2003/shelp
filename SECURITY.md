@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for security problems. Use GitHub's private
-vulnerability reporting instead: on <https://github.com/shelp-cli/shelp>, open the
+vulnerability reporting instead: on <https://github.com/Kanai2003/shelp>, open the
 **Security** tab and choose **Report a vulnerability**. We aim to reply within a week.
 
 Useful details: shelp version (`shelp --version`), OS, install method (.deb, Homebrew, source),

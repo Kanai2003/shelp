@@ -28,7 +28,7 @@ jobs:
 
       - name: Install, test and audit shelp
         run: |
-          brew install --verbose shelp-cli/tap/shelp
-          brew test --verbose shelp-cli/tap/shelp
-          brew audit --strict --online shelp-cli/tap/shelp
+          brew install --verbose kanai2003/tap/shelp
+          brew test --verbose kanai2003/tap/shelp
+          brew audit --strict --online kanai2003/tap/shelp
           brew uninstall shelp

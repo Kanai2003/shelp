@@ -2,7 +2,7 @@
 
 The trained shelp models: their Ollama Modelfiles, model cards and a download script. The
 model files themselves (GGUF, about 150–300 MB each) are **not in git**: they are assets of
-the GitHub release [`models-v1`](https://github.com/shelp-cli/shelp/releases/tag/models-v1),
+the GitHub release [`models-v1`](https://github.com/Kanai2003/shelp/releases/tag/models-v1),
 together with a `SHA256SUMS` file.
 
 | Model | Base | File (release asset) | Size | Card |

@@ -14,7 +14,7 @@
 #     checksum aborts before apt
 #   - Linux without apt (SHELP_NO_APT=1): unpacks dummy .debs with dpkg-deb into a temp HOME
 #   - macOS (uname shim: Darwin/arm64) without brew: tarball + model into a temp HOME;
-#     with a fake brew: `brew tap shelp-cli/tap` + `brew install shelp`; Intel Mac refused
+#     with a fake brew: `brew tap kanai2003/tap` + `brew install shelp`; Intel Mac refused
 #   - build-tarball.sh layout, build-pkg.sh --dry-run payload/distribution.xml, uninstall.sh --dry-run,
 #     update-formula.sh idempotency (on a copy of the tap)
 # Exit code: 0 when every check passes, 1 otherwise.
@@ -223,7 +223,7 @@ fi
 S="$T/shim-brew"; make_shims "$S" Darwin arm64 with_brew
 run_install brew "$S" "$T/h-brew" --; rc=$?
 check "brew: exit 0" [ $rc = 0 ]
-check "brew: tap" has "$S/log" "brew tap shelp-cli/tap"
+check "brew: tap" has "$S/log" "brew tap kanai2003/tap"
 check "brew: install" has "$S/log" "brew install shelp"
 
 # ---------- unsupported ----------
@@ -262,7 +262,7 @@ if ! command -v pkgbuild >/dev/null 2>&1; then
 fi
 OUTF="$T/uninst.out"
 sh "$PKG/macos/uninstall.sh" --dry-run > "$OUTF" 2>&1
-check "uninstall.sh --dry-run" has "$OUTF" "would run: pkgutil --forget io.github.shelp-cli.shelp"
+check "uninstall.sh --dry-run" has "$OUTF" "would run: pkgutil --forget io.github.kanai2003.shelp"
 check "sh -n uninstall.sh" sh -n "$PKG/macos/uninstall.sh"
 
 # ---------- update-formula.sh on a copy of the tap ----------

@@ -52,7 +52,7 @@ sha256() {
 first_existing() { for f in "$@"; do [ -f "$f" ] && { echo "$f"; return 0; }; done; return 1; }
 
 README="$(first_existing "$ROOT/README.md" "$ROOT/app/README.md")" || die "README.md not found (repo root or app/)"
-LICENSE="$(first_existing "$ROOT/LICENSE-MIT" "$ROOT/packaging/licenses/SHELP_LICENSE.txt")" || die "LICENSE not found"
+LICENSE="$(first_existing "$ROOT/LICENSE-MIT")" || die "LICENSE-MIT not found"
 LLAMA="$ROOT/packaging/licenses/LLAMA_CPP_LICENSE.txt"
 [ -f "$LLAMA" ] || die "missing $LLAMA"
 

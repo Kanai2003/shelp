@@ -136,8 +136,8 @@ indent_license() { sed -e 's/^[[:space:]]*$/./' -e 's/^/ /' "$1"; }
 cat <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: shelp
-Upstream-Contact: https://github.com/shelp-cli/shelp/issues
-Source: https://github.com/shelp-cli/shelp
+Upstream-Contact: https://github.com/Kanai2003/shelp/issues
+Source: https://github.com/Kanai2003/shelp
 Comment: The shelp binary statically links llama.cpp/ggml (vendored by the
  llama-cpp-sys-2 crate) and a number of Rust crates. The licenses of all
  Rust crates compiled into the binary are listed in
@@ -159,7 +159,7 @@ Comment: llama.cpp and ggml, https://github.com/ggml-org/llama.cpp, compiled
 
 License: MIT
 EOF
-indent_license "$LICENSES/SHELP_LICENSE.txt" | sed '1,4d'
+indent_license "$REPO/LICENSE-MIT" | sed '1,4d'
 echo
 cat <<'APACHE'
 License: Apache-2.0
@@ -215,7 +215,7 @@ Daemon
   removing the package does not need to stop anything; a still-running daemon
   simply exits when idle (or run `shelp stop` before uninstalling).
 
-Project: https://github.com/shelp-cli/shelp
+Project: https://github.com/Kanai2003/shelp
 EOF
 chmod 0644 "$DOC/README"
 
@@ -237,7 +237,7 @@ shelp ($DEBVER) unstable; urgency=medium
   * Release $VERSION (preview): CLI + warm per-user daemon, llama.cpp backend,
     bash/zsh hooks. Models ship separately (shelp-model-g270, shelp-model-s135).
 
- -- shelp maintainers <shelp-cli@users.noreply.github.com>  $DATE
+ -- shelp maintainers <Kanai2003@users.noreply.github.com>  $DATE
 EOF
 gzip -9n -c "$WORK/changelog" > "$DOC/changelog.Debian.gz"
 chmod 0644 "$DOC/changelog.Debian.gz"
@@ -248,13 +248,13 @@ cat > "$ROOT/DEBIAN/control" <<EOF
 Package: shelp
 Version: $DEBVER
 Architecture: $ARCH
-Maintainer: shelp maintainers <shelp-cli@users.noreply.github.com>
+Maintainer: shelp maintainers <Kanai2003@users.noreply.github.com>
 Installed-Size: $SIZE
 Depends: $DEPENDS
 Suggests: shelp-model-s135
 Section: utils
 Priority: optional
-Homepage: https://github.com/shelp-cli/shelp
+Homepage: https://github.com/Kanai2003/shelp
 Description: plain-English to shell command helper (preview)
  shelp turns a plain-English request such as "kill the process on port 3000"
  into a single shell command, using a tiny fine-tuned language model that
