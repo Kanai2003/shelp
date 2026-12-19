@@ -59,10 +59,18 @@ app/scripts/third-party-licenses.sh --check     # re-run without --check after c
 If you add or update a Rust dependency, run `app/scripts/third-party-licenses.sh` and commit
 the regenerated `app/THIRD_PARTY_LICENSES.md`.
 
+The verified lookup table (`app/data/lookup.json`, compiled into the binary by `app/build.rs`)
+is generated, not edited by hand: `app/scripts/build-lookup.py` builds it from catalog files
+in the v2 format ([dataset/v2/CONTRACT.md](dataset/v2/CONTRACT.md)); until
+`dataset/v2/catalog/` exists locally it uses the small hand-reviewed
+`app/data/seed_catalog.jsonl` (`app/scripts/make-seed-catalog.py`). Commit the regenerated
+`lookup.json` with the change that caused it.
+
 ## Model pipeline
 
-Start with [dataset/README.md](dataset/README.md) (quick start, what a row looks like, safety
-labels) and [MAINTENANCE.md](MAINTENANCE.md) (the whole loop: change data, rebuild, train,
+Start with [dataset/README.md](dataset/README.md) (v1: quick start, what a row looks like,
+safety labels), [dataset/v2/README.md](dataset/v2/README.md) (v2: one command builds the
+task-held-out dataset) and [MAINTENANCE.md](MAINTENANCE.md) (the whole loop: change data, rebuild, train,
 convert to GGUF, evaluate). The pipeline needs only Python 3.10+ and bash for the data steps.
 Where things live:
 
@@ -135,8 +143,7 @@ works on Ubuntu 22.04+ and Debian 12+), then `packaging/deb/build-deb.sh` and
 
 ## Code of conduct
 
-Be kind and constructive; assume good faith. Harassment or personal attacks are not
-tolerated in issues, pull requests or any other project space.
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 

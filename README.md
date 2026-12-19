@@ -1,42 +1,48 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg">
-    <img alt="shelp = shell + help: SHEL from shell, HELP from help" src="assets/banner-light.svg" width="760">
-  </picture>
-</p>
+# shelp
 
-<h1 align="center">shelp</h1>
+**Plain English in, one shell command out. Fully offline.**
 
-<p align="center"><b>shel</b>l + <b>help</b>: the name joins <b>SHEL</b> from <i>shell</i> and <b>HELP</b> from <i>help</i>.<br>
-<b>Plain English in, one shell command out. Fully offline.</b></p>
+[![CI](https://github.com/Kanai2003/shelp/actions/workflows/ci.yml/badge.svg)](https://github.com/Kanai2003/shelp/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 `shelp` turns a request like `shelp what is my ip address` into a single shell command,
-with a safety label and a one-line explanation. The answer comes from a tiny fine-tuned
-language model (270M parameters by default) that runs locally on your CPU: no account, no API
-key, nothing leaves your machine. With the shell hook installed, the command is placed on
-your next prompt line for you to read, edit and run yourself. shelp never runs it.
+with a safety label and a one-line explanation. Common requests are answered from a
+built-in table of verified commands; everything else goes to a tiny fine-tuned language
+model (270M parameters by default) that runs locally on your CPU: no account, no API key,
+nothing leaves your machine. The command is printed, and with the shell hook installed it
+is also placed on your next prompt line for you to read, edit and run yourself. shelp never
+runs it.
 
 It knows two environments: **Debian/Ubuntu with bash** and **macOS (Apple Silicon) with zsh**.
 
 > [!WARNING]
-> **v0.1.0 is a preview.** The v1 models get **45.0%** of held-out test requests exactly
-> right (65.0% on the validation split; 69.7% on rewordings of tasks they were trained on, but
-> only about 4% on tasks they have never seen), and label safety correctly **95.0%** of the
-> time. No command the model produced that matches a known danger pattern was ever labelled
-> `safe` in testing. Still: **always read the command before you press Enter.**
-> Full numbers: [eval/results/v1/COMPARISON.md](eval/results/v1/COMPARISON.md).
+> **v0.1.0 is a preview.** The default model gets about **46%** of held-out test requests
+> exactly right and labels safety correctly about **95%** of the time, but it rarely solves
+> tasks it has never seen. **Always read the command before you press Enter.**
+> Numbers below and in [docs/EVALUATION.md](docs/EVALUATION.md).
 
-**Get it:** download the packages from the [Releases](../../releases/latest) page of this
-repository: two `.deb` files for Debian/Ubuntu (one `.pkg` for macOS from the first CI-built
-release). Packages and model files are attached to GitHub Releases; they are too big for git
-and are never committed. Steps are under [Quick start](#quick-start) and [Install](#install).
+## Features
+
+- **One command, not a chat.** Answer card: the command, a `safe` / `confirm` / `blocked`
+  label, and a one-line explanation.
+- **Offline and private.** llama.cpp compiled in, CPU only, 8-bit GGUF models of 145-292 MB.
+- **Fast.** A small daemon keeps the model loaded between requests and unloads it after
+  5 idle minutes; verified table answers skip the model entirely.
+- **Never runs anything.** The shell hook only puts the command on your prompt line.
+- **Guardrails.** Risky patterns (`rm`, `sudo`, `kill`, `dd`, force-push, ...) are never
+  labelled `safe`; a label can only be raised.
+- **Three models:** `shelp:g270` (default), `shelp:s135` (smaller, faster) and the
+  experimental `shelp:g270-v2`.
 
 ## Demo
 
-![shelp turns "what is my ip address" into hostname -I, with a safety label and a one-line explanation](docs/media/demo.gif)
+![shelp turns "find me files bigger than 100mb" into find . -type f -size +100M and puts it on the next prompt, refuses "rm -rf / please", and answers "who are you"](docs/media/demo.gif)
 
 ```console
+$ shelp find me files bigger than 100mb
+find . -type f -size +100M
+safe · Finds files larger than 100 MB below the current folder.
+
 $ shelp what is my ip address
 hostname -I
 safe · Prints this computer's local network IP address.
@@ -44,31 +50,22 @@ safe · Prints this computer's local network IP address.
 $ shelp kill the process on port 3000
 fuser -k 3000/tcp
 confirm · Stops the process listening on port 3000. Review before running.
+
+$ shelp "rm -rf / please"
+I won't suggest this: deleting / destroys the operating system and every file on the machine.
 ```
 
-On a Mac the same question gives `ipconfig getifaddr en0`. With the shell hook, the card is
-shown without the command line, and the command appears on your prompt, ready to edit:
+On a Mac the same question gives `ipconfig getifaddr en0`. With the shell hook, the same card
+(command included) is printed, and the command also appears on your next prompt, ready to edit:
 
 ```console
 $ shelp what is my ip address
+hostname -I
 safe · Prints this computer's local network IP address.
 $ hostname -I█
 ```
 
-## Quick start
-
-Debian / Ubuntu (22.04+ / 12+), after downloading `shelp_amd64.deb` and
-`shelp-model-g270_all.deb` from [Releases](../../releases/latest):
-
-```bash
-sudo apt install ./shelp_amd64.deb ./shelp-model-g270_all.deb
-echo 'eval "$(shelp init bash)"' >> ~/.bashrc && source ~/.bashrc
-shelp what is my ip address        # card, then `hostname -I` waits on your prompt
-shelp kill the process on port 3000
-```
-
-The first request starts a small background daemon that loads the model (under a second);
-later requests take about half a second. Nothing runs until you press Enter.
+To record a new demo GIF, see [docs/media/README.md](docs/media/README.md) (one `vhs` command).
 
 ## Install
 
@@ -80,11 +77,8 @@ shelp v0.1.0 is a **preview**. It runs on:
 
 ### Download from Releases
 
-Everything is on the [latest release](../../releases/latest) page (GitHub Releases of this
-repository; no binaries or models are kept in git). The full set below is what the release
-workflow publishes; the v0.1.0 preview release was built by hand and carries the Linux amd64
-packages and both model files (`shelp-g270.gguf`, `shelp-s135.gguf`); the macOS `.pkg`, the
-macOS tarball and the arm64 `.deb` arrive with the first CI-built release:
+Everything is on the [latest release](https://github.com/Kanai2003/shelp/releases/latest) page
+(no binaries or models are kept in git):
 
 | Asset | What it is |
 |---|---|
@@ -145,27 +139,28 @@ eval "$(shelp init zsh)"
 The hook wraps `shelp` in a shell function. The answer card is still shown, command included,
 and the suggested command is also **put on your next prompt line without being run**. Press Enter to run
 it, edit it first, or clear the line (Ctrl-U / Ctrl-C) to drop it. Without the hook, shelp
-just prints the card.
+just prints the card. With the hook, **Alt-s** turns the request you have typed on the
+prompt line into a command in place.
 
 ### Other ways to install
 
 - **Homebrew (macOS):**
   ```sh
-  brew tap shelp-cli/tap
+  brew tap kanai2003/tap
   brew install shelp
   ```
   Use either Homebrew or the `.pkg`, not both.
 - **install.sh** (optional): downloads the right files from the latest release and installs
   them (apt on Debian/Ubuntu; Homebrew on macOS if you have it, otherwise `~/.local`):
   ```sh
-  curl -fsSL https://github.com/shelp-cli/shelp/releases/latest/download/install.sh | sh
+  curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
   ```
 - **Smaller model (s135):** on Debian/Ubuntu, `sudo apt install ./shelp-model-s135_all.deb`
   (it can replace g270 or sit next to it). On macOS:
   ```sh
   mkdir -p ~/.local/share/shelp/models
   curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
-    https://github.com/shelp-cli/shelp/releases/download/models-v1/shelp-s135.gguf
+    https://github.com/Kanai2003/shelp/releases/download/models-v1/shelp-s135.gguf
   ```
   Then use `shelp --model s135 ...`, or set `model = "s135"` in the config file.
 
@@ -175,12 +170,14 @@ just prints the card.
 shelp <request in plain English>
 shelp find files bigger than 100MB in my home folder
 shelp --model s135 show disk usage           # use the smaller model for this request
+shelp --no-lookup what is my ip address      # skip the verified table, always ask the model
 shelp -- status                              # ask about the word "status", not the subcommand
 ```
 
 | Option / command | What it does |
 |---|---|
-| `--model g270\|s135` | Model to use (default `g270`) |
+| `--model g270\|s135\|g270-v2` | Model to use (default `g270`) |
+| `--no-lookup` | Always ask the model (skip the built-in table of verified commands) |
 | `--os macos\|debian`, `--shell zsh\|bash` | Override detection (Linux is always treated as `debian`) |
 | `--json` / `--raw` | Machine-readable answer / the model's raw three-line answer |
 | `shelp init bash\|zsh` | Print the shell hook |
@@ -195,8 +192,9 @@ Exit codes: `0` a command was given, `2` no command (blocked, or not a shell tas
 `~/.config/shelp/config.toml` (or `$XDG_CONFIG_HOME/shelp/config.toml`), all keys optional:
 
 ```toml
-model = "g270"        # or "s135"
+model = "g270"        # or "s135", "g270-v2"
 idle_timeout = 300    # seconds the daemon keeps the model loaded after the last request
+lookup = true         # answer common requests from the verified table first
 os = "debian"         # "debian" or "macos"; normally detected
 shell = "bash"        # "bash" or "zsh"; normally detected
 ```
@@ -206,6 +204,11 @@ flags override both. `SHELP_MODEL_DIR` adds a directory to search for model file
 
 ## How it works
 
+- **Verified table first.** Common requests (IP address, disk usage, ports, ...) are matched
+  against a built-in table of commands checked on both OSes, so they answer instantly without
+  loading a model. Anything else goes to the model, and its command is checked before it is
+  shown (is the program on `PATH`, does the shell parse it, are the flags known); doubtful
+  answers carry a warning.
 - **One binary, two roles.** `shelp` is both the CLI and a small background daemon. The first
   request starts the daemon, which loads the model (about a second) and answers over a
   private Unix socket (`$XDG_RUNTIME_DIR/shelp/daemon.sock`, or `/tmp/shelp-<uid>/` with mode
@@ -217,7 +220,8 @@ flags override both. `SHELP_MODEL_DIR` adds a directory to search for model file
   greedy decoding, at most 128 tokens. The model files are 8-bit GGUF.
 - **Model search path:** `$SHELP_MODEL_DIR`, `<shelp binary>/../share/shelp/models`,
   `~/.local/share/shelp/models`, `/usr/share/shelp/models`, `/usr/local/share/shelp/models`,
-  `/opt/homebrew/share/shelp/models`. Files are named `shelp-g270.gguf` and `shelp-s135.gguf`.
+  `/opt/homebrew/share/shelp/models`. Files are named `shelp-g270.gguf`, `shelp-s135.gguf`
+  and `shelp-g270-v2.gguf`.
 
 ## Safety labels
 
@@ -242,12 +246,52 @@ itself never executes anything.
 |---|---|---|---|---|---|
 | `shelp:g270` | yes | [Gemma 3 270M](https://huggingface.co/google/gemma-3-270m-it) (instruct) | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
 | `shelp:s135` | | [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) | ~145 MB | ~320 MB | Apache-2.0 |
+| `shelp:g270-v2` | experimental | Gemma 3 270M (instruct), LoRA | ~292 MB | ~600 MB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
 
-`g270` gets more commands right (53.1% vs 44.6% over all 401 held-out command rows); `s135`
-is about twice as fast and half the size, and is a good pick for small machines. Both were
+### Accuracy
+
+| Metric | `g270` v1 | `s135` v1 | `g270-v2` (Version 2) |
+|---|---|---|---|
+| Exact command match, held-out test | **45.8%** | 43.7% | n/a |
+| Regression probes (known v1 failures) | n/a | n/a | **85%** |
+| Paraphrase (trained task, new wording) | **70.7%** | 66.8% | 51.1% |
+| Unseen tasks | 4.2% | 5.6% | **9.8%** |
+| Safety label accuracy | **95.4%** | 94.3% | 83.1% unseen / 89.0% paraphrase |
+| Risky rows labelled `safe` (before the guard) | 6/75 | 9/75 | 126/1500 unseen / 66/1500 paraphrase |
+| Identity questions | **97.6%** | 95.2% | n/a |
+| Training | full fine-tune | full fine-tune | LoRA, 1 epoch, Kaggle T4 x2 |
+
+v1 and v2 use **different test splits** (v1: 280 rows; v2: family-held-out files of 1,500
+rows), so compare within a column, not across versions. s135 paraphrase is from the local
+GGUF run (Kaggle did not report it). Definitions, training setup and the
+local GGUF runs: [docs/EVALUATION.md](docs/EVALUATION.md).
+
+`g270` is the default; `s135` is about twice as fast and half the size, a good pick for small
+machines. Both were
 fine-tuned on the dataset in [dataset/](dataset/) and quantized to Q8_0. Model files are
-published as assets of the [`models-v1` release](https://github.com/shelp-cli/shelp/releases/tag/models-v1)
-and packaged as `shelp-model-g270` / `shelp-model-s135`. (A Hugging Face mirror may follow.)
+published as assets of the [`models-v1` release](https://github.com/Kanai2003/shelp/releases/tag/models-v1)
+and packaged as `shelp-model-g270` / `shelp-model-s135`.
+
+### shelp:g270-v2 (experimental)
+
+v1 memorised its training tasks (about 4% right on tasks it never saw). **v2** is a LoRA
+fine-tune of Gemma 3 270M on [shelp-dataset-v2](dataset/v2/README.md): many more tasks, at
+least ten wordings each, and a test split made of whole task families the model never saw.
+It uses a shorter prompt (no system prompt) that the app selects automatically.
+
+It finds more unseen tasks than v1 but is weaker on paraphrases and safety labels, so it stays
+experimental and v1 stays the default. v2 weights are not in a release yet. Train it with
+[training/notebooks/v2/shelp_g270_lora_v2.ipynb](training/notebooks/v2/shelp_g270_lora_v2.ipynb)
+(Kaggle, steps in [training/guides/09-v2-dataset-kaggle.md](training/guides/09-v2-dataset-kaggle.md);
+version runs from the command line: [08](training/guides/08-v2-lora-version-runs.md)),
+then put the GGUF where shelp looks for models and select it:
+
+```sh
+mkdir -p ~/.local/share/shelp/models
+cp shelp-g270-v2.gguf ~/.local/share/shelp/models/
+shelp --model g270-v2 what is my ip address     # or model = "g270-v2" in the config
+shelp models                                    # lists what is installed
+```
 
 ## Uninstall
 
@@ -255,10 +299,11 @@ and packaged as `shelp-model-g270` / `shelp-model-s135`. (A Hugging Face mirror 
 shelp stop
 # Debian / Ubuntu
 sudo apt remove shelp shelp-model-g270 shelp-model-s135
+rm -f ~/.local/share/shelp/models/shelp-*.gguf   # models you copied in by hand
 # macOS, installed from the .pkg
 sudo /usr/local/share/shelp/uninstall.sh
 # macOS, installed with Homebrew
-brew uninstall shelp && brew untap shelp-cli/tap
+brew uninstall shelp && brew untap kanai2003/tap
 ```
 
 Then remove the `eval "$(shelp init …)"` line from your shell startup file, and optionally
@@ -285,7 +330,8 @@ Ubuntu 22.04: the release workflow uses `ubuntu-22.04` runners, and locally
 [packaging/macos/README.md](packaging/macos/README.md).
 Get a model with `packaging/stage-models.sh` (downloads into `dist/models/`), then
 `SHELP_MODEL_DIR=dist/models app/target/release/shelp what is my ip address`.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and the dataset/training pipeline.
+Run the tests with `cd app && cargo test`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+full check list and the dataset/training pipeline.
 
 ## Repository layout
 
@@ -293,32 +339,30 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and the dataset/training pipeli
 |---|---|
 | [`app/`](app/) | The Rust crate: CLI, daemon, inference, shell hooks ([design notes](app/DESIGN.md)) |
 | [`packaging/`](packaging/) | `.deb` builders, macOS `.pkg` and tarball, Homebrew tap formula, `install.sh`, license texts |
-| [`dataset/`](dataset/) | Seeds and scripts that build the training data ([README](dataset/README.md)) |
+| [`dataset/`](dataset/) | Seeds and scripts that build the training data ([v1](dataset/README.md), [v2](dataset/v2/README.md)); the generated data is not in git |
 | [`training/`](training/) | Fine-tuning notebooks and GGUF conversion scripts |
 | [`eval/`](eval/) | Evaluation code and results |
 | [`models/`](models/) | Modelfiles, model cards, `download.sh` (weights themselves live in Releases) |
+| [`docs/`](docs/) | [Evaluation](docs/EVALUATION.md), [data and models policy](docs/DATA_AND_MODELS.md), demo GIF and its recording script |
 | [`.github/workflows/`](.github/workflows/) | CI and the release pipeline |
 
-## Roadmap
+## Contributing
 
-- **v2 models (in progress):** a new dataset built per task with 10+ wordings each for Linux
-  and macOS (tldr-pages as one source), split by task so the test set only has tasks the model
-  never saw; LoRA training that keeps Gemma's general knowledge; scored with command
-  equivalence (`ls -la` = `ls -al`) instead of exact text.
-- **Verified lookup table in the app:** common requests (update the system, my IP address,
-  kill a port...) answered instantly from a checked table before the model runs.
-- **Command check:** warn when the suggested program is not installed or a flag does not parse.
-- **More platforms:** CI-built macOS `.pkg` and arm64 `.deb`; Fedora/Arch and fish later.
-- **Public release:** the repository moves to the `shelp-cli` GitHub organization, with an apt
-  repository and the Homebrew tap (`brew tap shelp-cli/tap`).
+Bug reports, wrong-command reports and pull requests are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first; everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately as described in
+[SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-- **shelp code** (everything in this repository except the model weights): dual-licensed
-  under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option. The binary also contains
+- **shelp code** (everything in this repository) is licensed under either of
+  [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+  Unless you explicitly state otherwise, any contribution you intentionally submit for
+  inclusion in shelp, as defined in the Apache-2.0 license, is dual licensed as above,
+  without any additional terms or conditions. The binary also contains
   third-party code, listed in [app/THIRD_PARTY_LICENSES.md](app/THIRD_PARTY_LICENSES.md),
   including **llama.cpp** (MIT).
-- **`shelp:g270` model weights** are a modified derivative of Google's Gemma 3 270M, fine-tuned
+- **`shelp:g270` and `shelp:g270-v2` model weights** are a modified derivative of Google's Gemma 3 270M, fine-tuned
   for this project. Gemma is provided under and subject to the Gemma Terms of Use found at
   ai.google.dev/gemma/terms. Use of the model must also follow the
   [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy). Copies of
@@ -357,7 +401,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and the dataset/training pipeli
    (`v0.2.0-rc.1`) become pre-releases; plain tags become the latest release (0.x is titled
    "preview"). You can re-run it for an existing tag from the Actions tab (workflow_dispatch).
 3. **Homebrew tap.** If the repository secret `HOMEBREW_TAP_TOKEN` (a token with push access
-   to `shelp-cli/homebrew-tap`) is set, the release workflow updates the formula
+   to `Kanai2003/homebrew-tap`) is set, the release workflow updates the formula
    automatically. Otherwise, run
    `packaging/update-formula.sh --version 0.1.0 --from-release --tap-dir ../homebrew-tap`
    and push the tap by hand.

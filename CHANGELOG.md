@@ -5,8 +5,32 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
-- v2 work in progress: task-held-out dataset, LoRA training, equivalence-based eval,
-  verified lookup table and command check in the app.
+### App
+- Experimental model `shelp:g270-v2` (LoRA on Gemma 3 270M, trained on shelp-dataset-v2):
+  `--model g270-v2` or `model = "g270-v2"`. It uses the v2 prompt (no system prompt), chosen
+  automatically. Its GGUF is not in a release yet.
+- Built-in table of verified commands answers common requests without loading the model
+  (`--no-lookup` or `lookup = false` to always ask the model).
+- Model answers are checked before they are shown (program on `PATH`, shell syntax, known
+  flags); doubtful answers carry a warning.
+- With the shell hook, the answer card now shows the command too, and the command is still
+  put on the next prompt line.
+- Man page: `--no-lookup`, `g270-v2`, and the project link now points to
+  https://github.com/Kanai2003/shelp.
+
+### Models and data
+- shelp-dataset-v2 pipeline (`dataset/v2/`): curated + tldr-pages tasks, 10+ wordings per
+  task, family-level test split. Generated data stays out of git.
+- v2 LoRA training notebooks (`training/notebooks/v2/`) and Kaggle version-run guide.
+- Eval: execution-based equivalence scoring (`eval/equivalence.py`, `eval/eval_v2.py`).
+
+### Project
+- Dual license MIT OR Apache-2.0 everywhere (`LICENSE-MIT`, `LICENSE-APACHE`, Cargo.toml,
+  `.deb` copyright, macOS tarball).
+- All links, the Homebrew tap (`kanai2003/tap`), the macOS package id
+  (`io.github.kanai2003.shelp`) and the release workflow guard now use `Kanai2003/shelp`.
+- Added CODE_OF_CONDUCT.md, a pull request template, docs/EVALUATION.md (v1 and v2 accuracy,
+  training setup), a new demo GIF and a `vhs` script to record it.
 
 ## [0.1.0] - 2026-12-18 (preview)
 
