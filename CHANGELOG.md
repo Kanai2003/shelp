@@ -5,6 +5,11 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Packaging
+- `install.sh` has a proper terminal display: one progress line per download (size, speed,
+  time left), a check mark once its checksum matches, and numbered next steps. It prints plain
+  lines when the output is not a terminal, and respects `NO_COLOR`.
+
 ## [0.2.0] - 2026-12-19 (preview)
 
 ### App
