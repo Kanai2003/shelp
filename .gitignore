@@ -100,3 +100,6 @@ app/.dev-env.sh
 *.npz
 *.npy
 *.pkl
+
+# --- Local promo recordings & voiceovers --------------------------------------
+/video/

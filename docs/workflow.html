@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shelp — Live Application Workflow</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #11161d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --teal: #2dd4bf;
+    --orange: #fb923c;
+    --green: #3fb950;
+    --blue: #79c0ff;
+    --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(circle at 12% 15%, rgba(45,212,191,0.08), transparent 40%),
+      radial-gradient(circle at 88% 82%, rgba(251,146,60,0.08), transparent 40%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 1360px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .brand h1 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+  }
+  .brand h1 .teal { color: var(--teal); font-family: var(--mono); }
+  .brand h1 .orange { color: var(--orange); font-family: var(--mono); }
+  .brand p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  button:hover { border-color: var(--teal); }
+  button.active {
+    background: rgba(45,212,191,0.14);
+    border-color: var(--teal);
+    color: var(--teal);
+  }
+  button.active-orange {
+    background: rgba(251,146,60,0.14);
+    border-color: var(--orange);
+    color: var(--orange);
+  }
+  button.active-green {
+    background: rgba(63,185,80,0.14);
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .stage {
+    position: relative;
+    background: rgba(22,27,34,0.62);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    overflow-x: auto;
+  }
+  .diagram {
+    position: relative;
+    width: 1300px;
+    height: 600px;
+    margin: 0 auto;
+  }
+  svg.wires {
+    position: absolute;
+    inset: 0;
+    width: 1300px;
+    height: 600px;
+    pointer-events: none;
+  }
+  .wire-bg {
+    fill: none;
+    stroke: #30363d;
+    stroke-width: 2.5;
+  }
+  .wire-bg.dash { stroke-dasharray: 6 5; }
+  .wire-flow {
+    fill: none;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-dasharray: 10 8;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .wire-flow.on-teal {
+    stroke: var(--teal);
+    opacity: 1;
+    animation: dashflow 0.7s linear infinite;
+  }
+  .wire-flow.on-orange {
+    stroke: var(--orange);
+    opacity: 1;
+    animation: dashflow 0.7s linear infinite;
+  }
+  .wire-flow.on-green {
+    stroke: var(--green);
+    opacity: 1;
+    animation: dashflow 0.7s linear infinite;
+  }
+  @keyframes dashflow {
+    to { stroke-dashoffset: -18; }
+  }
+
+  .node {
+    position: absolute;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 14px;
+    cursor: pointer;
+    transition: transform 0.18s, border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .node:hover { border-color: #58a6ff; transform: translateY(-1px); }
+  .node.active-teal {
+    border-color: var(--teal);
+    background: #12292b;
+    box-shadow: 0 0 24px rgba(45,212,191,0.30);
+    transform: translateY(-2px);
+  }
+  .node.active-orange {
+    border-color: var(--orange);
+    background: #2b1d14;
+    box-shadow: 0 0 24px rgba(251,146,60,0.30);
+    transform: translateY(-2px);
+  }
+  .node.active-green {
+    border-color: var(--green);
+    background: #13281a;
+    box-shadow: 0 0 24px rgba(63,185,80,0.30);
+    transform: translateY(-2px);
+  }
+
+  .n-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .n-title { font-size: 14.5px; font-weight: 800; color: #f0f6fc; }
+  .n-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.07);
+    color: var(--muted);
+  }
+  .active-teal .n-tag { background: rgba(45,212,191,0.20); color: var(--teal); }
+  .active-orange .n-tag { background: rgba(251,146,60,0.20); color: var(--orange); }
+  .active-green .n-tag { background: rgba(63,185,80,0.20); color: var(--green); }
+
+  .n-desc {
+    font-size: 12px;
+    color: #9ba3ae;
+    line-height: 1.38;
+    margin-bottom: 8px;
+  }
+  .n-file {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--blue);
+    background: rgba(13,17,23,0.9);
+    border: 1px solid rgba(121,192,255,0.22);
+    border-radius: 6px;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+  .active-teal .n-file { border-color: rgba(45,212,191,0.55); color: #a5f3fc; }
+  .active-orange .n-file { border-color: rgba(251,146,60,0.55); color: #fed7aa; }
+  .active-green .n-file { border-color: rgba(63,185,80,0.55); color: #bbf7d0; }
+
+  .edge-pill {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .edge-pill.green { color: var(--green); border-color: rgba(63,185,80,0.45); }
+  .edge-pill.orange { color: var(--orange); border-color: rgba(251,146,60,0.45); }
+
+  .inspector {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 900px) {
+    .inspector { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+  .card-lbl {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .step-headline {
+    font-size: 16px;
+    font-weight: 800;
+    margin-bottom: 6px;
+    color: var(--teal);
+  }
+  .step-detail {
+    font-size: 13.5px;
+    color: #c9d1d9;
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+  .step-files {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--blue);
+  }
+  .term-box {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    background: #0b0f14;
+    border: 1px solid #262c34;
+    border-radius: 8px;
+    padding: 11px 14px;
+    color: #e6edf3;
+    white-space: pre-wrap;
+  }
+  .t-prompt { color: var(--teal); font-weight: 700; }
+  .t-safe { color: var(--green); font-weight: 700; }
+  .t-warn { color: var(--orange); font-weight: 700; }
+  .t-dim { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <h1><span class="teal">shell</span> + <span class="orange">help</span> = shelp — Runtime Request Flow</h1>
+      <p>What happens from the moment you press Enter on <code>shelp &lt;request&gt;</code> until the command lands on your next prompt (click any box to inspect)</p>
+    </div>
+    <div class="controls">
+      <button id="btn-play" class="active">Pause</button>
+      <button id="btn-prev">Prev</button>
+      <button id="btn-next">Next</button>
+      <button id="mode-auto" class="active">Auto (Both Paths)</button>
+      <button id="mode-fast">Fast Path (Lookup Hit)</button>
+      <button id="mode-model">Model Path (Lookup Miss)</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="diagram">
+      <svg class="wires" viewBox="0 0 1300 600">
+        <defs>
+          <marker id="m-dim" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#484f58"/></marker>
+          <marker id="m-teal" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#2dd4bf"/></marker>
+          <marker id="m-orange" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#fb923c"/></marker>
+          <marker id="m-green" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#3fb950"/></marker>
+        </defs>
+
+        <!-- Row 1: Hook -> CLI -> Lookup -->
+        <path d="M360,86 L440,86" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-12" d="M360,86 L440,86" class="wire-flow"/>
+
+        <path d="M810,86 L890,86" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-23" d="M810,86 L890,86" class="wire-flow"/>
+
+        <!-- Fast Hit: Lookup -> Guard -->
+        <path d="M1260,86 L1284,86 L1284,412 L220,412 L220,446" class="wire-bg dash" marker-end="url(#m-dim)"/>
+        <path id="w-fast" d="M1260,86 L1284,86 L1284,412 L220,412 L220,446" class="wire-flow"/>
+
+        <!-- Model Miss: Lookup -> Client -> Daemon -> Engine -> Guard -->
+        <path d="M1075,152 L1075,198 L185,198 L185,250" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-34" d="M1075,152 L1075,198 L185,198 L185,250" class="wire-flow"/>
+
+        <path d="M360,318 L440,318" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-45" d="M360,318 L440,318" class="wire-flow"/>
+
+        <path d="M810,318 L890,318" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-56" d="M810,318 L890,318" class="wire-flow"/>
+
+        <path d="M1075,384 L1075,430 L125,430 L125,446" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-67" d="M1075,384 L1075,430 L125,430 L125,446" class="wire-flow"/>
+
+        <!-- Row 3: Guard -> Check -> Inject (and Lookup hit Guard -> Inject bypass) -->
+        <path d="M360,514 L440,514" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-78" d="M360,514 L440,514" class="wire-flow"/>
+
+        <path d="M810,514 L890,514" class="wire-bg" marker-end="url(#m-dim)"/>
+        <path id="w-89" d="M810,514 L890,514" class="wire-flow"/>
+
+        <path d="M270,580 L270,594 L1075,594 L1075,582" class="wire-bg dash" marker-end="url(#m-dim)"/>
+        <path id="w-g9" d="M270,580 L270,594 L1075,594 L1075,582" class="wire-flow"/>
+      </svg>
+
+      <div class="edge-pill green" style="left:1178px; top:198px;">HIT (~0 ms)</div>
+      <div class="edge-pill orange" style="left:505px; top:185px;">MISS (or --no-lookup) -&gt; Ask Local Model</div>
+      <div class="edge-pill green" style="left:560px; top:579px;">Lookup hit skips syntax re-check</div>
+
+      <!-- Row 1 -->
+      <div id="n-1" class="node" style="left:16px; top:20px; width:344px; height:132px;">
+        <div class="n-head"><span class="n-title">1. Shell Hook / Alt-s</span><span class="n-tag">INPUT</span></div>
+        <div class="n-desc">User types <code>shelp &lt;request&gt;</code> (or presses <code>Alt-s</code>). Hook runs <code>command shelp --hook</code>.</div>
+        <div class="n-file">app/shell/shelp.bash | shelp.zsh · hooks.rs</div>
+      </div>
+
+      <div id="n-2" class="node" style="left:446px; top:20px; width:364px; height:132px;">
+        <div class="n-head"><span class="n-title">2. CLI, Config &amp; Detection</span><span class="n-tag">PARSE</span></div>
+        <div class="n-desc">Reads <code>config.toml</code> &amp; env vars, detects OS (<code>debian</code>/<code>macos</code>) &amp; shell (<code>bash</code>/<code>zsh</code>), selects model.</div>
+        <div class="n-file">src/main.rs · config.rs · detect.rs · models.rs</div>
+      </div>
+
+      <div id="n-3" class="node" style="left:896px; top:20px; width:364px; height:132px;">
+        <div class="n-head"><span class="n-title">3. Precompiled Lookup Table</span><span class="n-tag">FAST PATH</span></div>
+        <div class="n-desc">Normalizes request and checks 4 tiers: exact, word-set, typed slots, and strict fuzzy match.</div>
+        <div class="n-file">app/src/lookup.rs · lookup_norm.rs</div>
+      </div>
+
+      <!-- Row 2 -->
+      <div id="n-4" class="node" style="left:16px; top:252px; width:344px; height:132px;">
+        <div class="n-head"><span class="n-title">4. Unix-Socket Client</span><span class="n-tag">IPC</span></div>
+        <div class="n-desc">Connects to <code>daemon.sock</code> (spawns detached daemon if needed) and writes one JSON <code>Ask</code> line.</div>
+        <div class="n-file">app/src/client.rs · protocol.rs</div>
+      </div>
+
+      <div id="n-5" class="node" style="left:446px; top:252px; width:364px; height:132px;">
+        <div class="n-head"><span class="n-title">5. Warm Model Daemon</span><span class="n-tag">CACHE</span></div>
+        <div class="n-desc">Holds <code>daemon.lock</code>, keeps GGUF hot in RAM across requests, unloads after 300s idle.</div>
+        <div class="n-file">app/src/daemon.rs · models.rs</div>
+      </div>
+
+      <div id="n-6" class="node" style="left:896px; top:252px; width:364px; height:132px;">
+        <div class="n-head"><span class="n-title">6. Prompt &amp; llama.cpp Engine</span><span class="n-tag">CPU AI</span></div>
+        <div class="n-desc">Renders V1/V2 chat prompt, runs greedy CPU decoding (<code>llama-cpp-2</code>), parses 3 output lines.</div>
+        <div class="n-file">app/src/prompt.rs · engine.rs</div>
+      </div>
+
+      <!-- Row 3 -->
+      <div id="n-7" class="node" style="left:16px; top:448px; width:344px; height:132px;">
+        <div class="n-head"><span class="n-title">7. Safety Guardrails</span><span class="n-tag">GUARD</span></div>
+        <div class="n-desc">Never lowers a label: raises risky <code>safe</code> commands (<code>rm</code>, <code>sudo</code>, <code>dd</code>, ...) to <code>confirm</code>; empty -&gt; <code>blocked</code>.</div>
+        <div class="n-file">app/src/guard.rs</div>
+      </div>
+
+      <div id="n-8" class="node" style="left:446px; top:448px; width:364px; height:132px;">
+        <div class="n-head"><span class="n-title">8. Syntax &amp; $PATH Check</span><span class="n-tag">VERIFY</span></div>
+        <div class="n-desc">On model outputs: runs <code>bash/zsh -n -c</code> (500ms), lexes pipelines/subshells, checks <code>$PATH</code> &amp; tool flags.</div>
+        <div class="n-file">app/src/check.rs</div>
+      </div>
+
+      <div id="n-9" class="node" style="left:896px; top:448px; width:364px; height:132px;">
+        <div class="n-head"><span class="n-title">9. Card &amp; Prompt Injection</span><span class="n-tag">OUTPUT</span></div>
+        <div class="n-desc">Prints card to <code>stderr</code>; sends command via <code>stdout</code> into <code>READLINE_LINE</code> or <code>print -z</code>. Never auto-runs.</div>
+        <div class="n-file">app/src/main.rs -&gt; shelp.bash | shelp.zsh</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="inspector">
+    <div class="card">
+      <div class="card-lbl" id="ins-label">ACTIVE STEP</div>
+      <div class="step-headline" id="ins-title">—</div>
+      <div class="step-detail" id="ins-detail">—</div>
+      <div class="step-files" id="ins-files">—</div>
+    </div>
+    <div class="card">
+      <div class="card-lbl">LIVE TERMINAL TRACE</div>
+      <div class="term-box" id="ins-term"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STEPS = {
+  1: {
+    node: "n-1", wires: [], color: "teal",
+    label: "STEP 1 · USER INPUT & SHELL HOOK",
+    title: "Shell Hook intercepts your plain-English request",
+    detail: "You type `shelp what is my ip address` (or type plain text and press Alt-s). The shell wrapper intercepts the call, protects subcommand words, and executes `command shelp --hook --shell bash|zsh ...`.",
+    files: "Files: app/shell/shelp.bash · app/shell/shelp.zsh · app/src/hooks.rs",
+    term: `<span class="t-prompt">$</span> shelp what is my ip address\n<span class="t-dim"># hook calls: command shelp --hook --shell bash what is my ip address</span>`
+  },
+  2: {
+    node: "n-2", wires: ["w-12"], color: "teal",
+    label: "STEP 2 · CLI, CONFIG & OS/SHELL DETECTION",
+    title: "Parses CLI flags, config.toml, and detects environment",
+    detail: "protect_request_words() ensures `shelp stop docker` isn't mistaken for `shelp stop`. Loads `~/.config/shelp/config.toml` and env overrides, detects `debian`/`macos` and `bash`/`zsh`, and resolves the target GGUF model.",
+    files: "Files: app/src/main.rs · app/src/config.rs · app/src/detect.rs · app/src/models.rs",
+    term: `<span class="t-dim"># resolved runtime context</span>\nos="debian"  shell="bash"  model="g270-v2"\nlookup=true  idle_timeout=300s`
+  },
+  3: {
+    node: "n-3", wires: ["w-23"], color: "green",
+    label: "STEP 3 · PRECOMPILED VERIFIED LOOKUP TABLE",
+    title: "Checks embedded lookup table before waking the AI model",
+    detail: "Normalizes input (lowercase, stems plurals, strips filler words like 'my'/'the') and tries 4 stages: Exact (1.0) -> Word-set (0.97) -> Typed slot template (0.95) -> Strict fuzzy match (>= 0.80 with polarity vetoes).",
+    files: "Files: app/src/lookup.rs · app/src/lookup_norm.rs",
+    term: `<span class="t-safe">LOOKUP HIT</span> (exact, score=1.00, 0 ms)\ncommand: hostname -I\nsafety:  safe`
+  },
+  30: {
+    node: "n-3", wires: ["w-23"], color: "orange",
+    label: "STEP 3 · LOOKUP MISS -> MODEL PATH",
+    title: "No confident table hit (or --no-lookup set) -> queries local model",
+    detail: "For novel requests like `shelp find me files biger than 100mb` (or when `--no-lookup` is passed), lookup returns None and hands off to the Unix-socket client.",
+    files: "Files: app/src/lookup.rs -> app/src/main.rs",
+    term: `<span class="t-warn">LOOKUP MISS</span> -> forwarding to local daemon\nrequest: "find me files biger than 100mb"`
+  },
+  4: {
+    node: "n-4", wires: ["w-34"], color: "orange",
+    label: "STEP 4 · UNIX-SOCKET CLIENT",
+    title: "Connects to daemon.sock (auto-starts daemon if asleep)",
+    detail: "Tries connecting to `$XDG_RUNTIME_DIR/shelp/daemon.sock`. If no daemon is listening, spawns `<shelp> daemon --idle-timeout 300` detached with setsid(), polls until ready, and writes one JSON Request::Ask line.",
+    files: "Files: app/src/client.rs · app/src/protocol.rs",
+    term: `<span class="t-dim">-> daemon.sock:</span>\n{"op":"ask","model":"g270-v2","os":"debian","shell":"bash","request":"find me files biger than 100mb"}`
+  },
+  5: {
+    node: "n-5", wires: ["w-45"], color: "orange",
+    label: "STEP 5 · WARM BACKGROUND DAEMON",
+    title: "Keeps GGUF loaded in RAM across requests",
+    detail: "Holds an exclusive flock on `daemon.lock`. Loads the GGUF file on the first request (~1s) and keeps it hot for instant follow-ups; swaps if you pass `--model s135` and exits automatically after 300s idle.",
+    files: "Files: app/src/daemon.rs · app/src/models.rs",
+    term: `<span class="t-dim">daemon (pid 4182):</span> model shelp:g270-v2 hot in RAM\nload_ms=0 (warm)  idle_timeout=300s`
+  },
+  6: {
+    node: "n-6", wires: ["w-56"], color: "orange",
+    label: "STEP 6 · PROMPT RENDER & LLAMA.CPP CPU INFERENCE",
+    title: "Formats chat prompt & runs greedy decoding locally on CPU",
+    detail: "Renders the exact training prompt layout (V1 with system prompt or V2 without) in Gemma/ChatML markers, decodes greedily via `llama-cpp-2` (N_CTX=512, <= 200 tokens), and parses command / safety / explanation.",
+    files: "Files: app/src/prompt.rs · app/src/engine.rs",
+    term: `<span class="t-dim">&lt;start_of_turn&gt;user ... &lt;start_of_turn&gt;model</span>\ncommand: find . -type f -size +100M\nsafety:  safe\nexplain: Finds files larger than 100 MB below the current folder.`
+  },
+  7: {
+    node: "n-7", wires: ["w-fast"], color: "green",
+    label: "STEP 7 · DETERMINISTIC SAFETY GUARDRAILS (FAST HIT)",
+    title: "Verifies safety label before output (never lowers a label)",
+    detail: "Even on lookup hits, guard::apply() runs. Empty commands become `blocked`, and any `safe` command matching risky regex triggers (`sudo`, `rm`, `kill`, `dd`, `sed -i`, force-push, etc.) is raised to `confirm`.",
+    files: "Files: app/src/guard.rs",
+    term: `<span class="t-safe">GUARD OK:</span> hostname -I -> safety stays "safe"\n(skipping syntax re-check for verified lookup hit)`
+  },
+  70: {
+    node: "n-7", wires: ["w-67"], color: "orange",
+    label: "STEP 7 · DETERMINISTIC SAFETY GUARDRAILS (MODEL PATH)",
+    title: "Enforces safe / confirm / blocked rules outside the model",
+    detail: "The 270M/135M model never gets the final say on risk: guard::apply() forces empty outputs to `blocked` and raises any `safe` output matching risky patterns (`rm`, `sudo`, `kill`, `dd`, etc.) to `confirm`.",
+    files: "Files: app/src/guard.rs",
+    term: `<span class="t-safe">GUARD OK:</span> find . -type f -size +100M\nno risky pattern matched -> safety="safe"`
+  },
+  8: {
+    node: "n-8", wires: ["w-78"], color: "teal",
+    label: "STEP 8 · SYNTAX, $PATH & FLAG CHECK",
+    title: "Runs bash/zsh -n (500ms) and checks segments on $PATH",
+    detail: "Runs `<shell> -n -c <cmd>` with a 500 ms timeout, then lexes pipelines, subshells, and wrappers (`sudo`, `env`, `xargs`, ...) to check if each binary is on `$PATH` (or builtin) and whether flags pass the allowlist.",
+    files: "Files: app/src/check.rs",
+    term: `<span class="t-safe">CHECK OK:</span> bash -n -> 0 errors\n"find" found on $PATH · flags [-type, -size] valid -> confidence="high"`
+  },
+  9: {
+    node: "n-9", wires: ["w-89"], color: "green",
+    label: "STEP 9 · CARD DISPLAY & NEXT-PROMPT INJECTION",
+    title: "Prints card to stderr and injects command onto your next prompt",
+    detail: "Never executes anything! Prints the card to stderr (`safe · explanation`) and writes only the command to stdout. Bash loads it into READLINE_LINE via \\e[0n (`bind -x`); zsh places it via `print -z`.",
+    files: "Files: app/src/main.rs (print_card) -> app/shell/shelp.bash | app/shell/shelp.zsh",
+    term: `<span class="t-prompt">$</span> shelp find me files biger than 100mb\nfind . -type f -size +100M\n<span class="t-safe">safe</span> · Finds files larger than 100 MB below the current folder.\n<span class="t-prompt">$</span> find . -type f -size +100M█`
+  },
+  90: {
+    node: "n-9", wires: ["w-g9"], color: "green",
+    label: "STEP 9 · CARD DISPLAY & NEXT-PROMPT INJECTION (FAST HIT)",
+    title: "Instant prompt injection without ever loading a model",
+    detail: "Prints the verified card to stderr and injects `hostname -I` onto your next prompt via READLINE_LINE (bash) or `print -z` (zsh). You review, edit if needed, and press Enter.",
+    files: "Files: app/src/main.rs (print_card) -> app/shell/shelp.bash | app/shell/shelp.zsh",
+    term: `<span class="t-prompt">$</span> shelp what is my ip address\nhostname -I\n<span class="t-safe">safe</span> · Prints this computer's local network IP address.\n<span class="t-prompt">$</span> hostname -I█`
+  }
+};
+
+const SEQS = {
+  auto:  [1, 2, 3, 7, 90, 1, 2, 30, 4, 5, 6, 70, 8, 9],
+  fast:  [1, 2, 3, 7, 90],
+  model: [1, 2, 30, 4, 5, 6, 70, 8, 9],
+};
+
+let mode = "auto";
+let idx = 0;
+let playing = true;
+let timer = null;
+
+function render() {
+  const seq = SEQS[mode];
+  const stepId = seq[idx % seq.length];
+  const s = STEPS[stepId];
+
+  document.querySelectorAll(".node").forEach(el => {
+    el.classList.remove("active-teal", "active-orange", "active-green");
+  });
+  document.querySelectorAll(".wire-flow").forEach(el => {
+    el.classList.remove("on-teal", "on-orange", "on-green");
+    el.removeAttribute("marker-end");
+  });
+
+  const activeEl = document.getElementById(s.node);
+  if (activeEl) activeEl.classList.add(`active-${s.color}`);
+
+  s.wires.forEach(wid => {
+    const w = document.getElementById(wid);
+    if (w) {
+      w.classList.add(`on-${s.color}`);
+      w.setAttribute("marker-end", `url(#m-${s.color})`);
+    }
+  });
+
+  document.getElementById("ins-label").textContent = s.label;
+  const titleEl = document.getElementById("ins-title");
+  titleEl.textContent = s.title;
+  titleEl.style.color = `var(--${s.color})`;
+  document.getElementById("ins-detail").textContent = s.detail;
+  document.getElementById("ins-files").textContent = s.files;
+  document.getElementById("ins-term").innerHTML = s.term;
+}
+
+function advance(delta) {
+  const seq = SEQS[mode];
+  idx = (idx + delta + seq.length) % seq.length;
+  render();
+}
+
+function startTimer() {
+  stopTimer();
+  if (playing) {
+    timer = setInterval(() => advance(1), 2100);
+  }
+}
+function stopTimer() {
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+document.getElementById("btn-play").onclick = () => {
+  playing = !playing;
+  const b = document.getElementById("btn-play");
+  b.textContent = playing ? "Pause" : "Play";
+  b.classList.toggle("active", playing);
+  startTimer();
+};
+document.getElementById("btn-prev").onclick = () => { advance(-1); startTimer(); };
+document.getElementById("btn-next").onclick = () => { advance(1); startTimer(); };
+
+function setMode(m) {
+  mode = m;
+  idx = 0;
+  document.getElementById("mode-auto").className = m === "auto" ? "active" : "";
+  document.getElementById("mode-fast").className = m === "fast" ? "active-green" : "";
+  document.getElementById("mode-model").className = m === "model" ? "active-orange" : "";
+  render();
+  startTimer();
+}
+document.getElementById("mode-auto").onclick = () => setMode("auto");
+document.getElementById("mode-fast").onclick = () => setMode("fast");
+document.getElementById("mode-model").onclick = () => setMode("model");
+
+// Click any node to jump straight to it
+const nodeToStep = { "n-1": 1, "n-2": 2, "n-3": 30, "n-4": 4, "n-5": 5, "n-6": 6, "n-7": 70, "n-8": 8, "n-9": 9 };
+Object.entries(nodeToStep).forEach(([nid, sid]) => {
+  document.getElementById(nid).onclick = () => {
+    const seq = SEQS[mode];
+    let pos = seq.indexOf(sid);
+    if (pos === -1) {
+      setMode("auto");
+      pos = SEQS.auto.indexOf(sid);
+    }
+    idx = pos >= 0 ? pos : 0;
+    render();
+    startTimer();
+  };
+});
+
+render();
+startTimer();
+</script>
+</body>
+</html>

@@ -51,6 +51,22 @@ What the rows mean:
 - In the app, common requests are answered from a verified lookup table before any model
   runs, so the model-only numbers above understate what users see for everyday requests.
 
+## Latency
+
+End-to-end local CPU latency measured from the committed evaluation runs and app design benchmarks:
+
+| Path / Model | Backend | Split (rows) | Median | Mean | p95 | Source |
+|---|---|---|---|---|---|---|
+| Verified lookup hit | Precompiled `shelp` binary | Embedded common table | ~0.3 ms | — | — | [app/DESIGN.md](../app/DESIGN.md) |
+| Cold model load (first miss) | `shelp` daemon (`llama.cpp`) | — | ~1 s | — | — | [docs/USAGE.md](USAGE.md) |
+| `shelp:g270` (warm) | `shelp` app (4 CPU threads) | `v2 test` (1,538) | 416 ms | 433 ms | 601 ms | [summary.md](../eval/results/v1-on-v2test-app-g270/summary.md) |
+| `shelp:g270` (lookup + warm model) | `shelp` app (4 CPU threads) | `v2 common` (2,280) | 575 ms | 595 ms | 942 ms | [summary.md](../eval/results/v1-on-v2common-app-g270/summary.md) |
+| `shelp:s135` (warm) | `ollama` (local Q8_0) | `v2 test` (1,538) | 270 ms | 306 ms | 427 ms | [summary.md](../eval/results/v1-on-v2test-s135/summary.md) |
+
+Notes:
+- Once a model is loaded, the Unix-socket daemon keeps it warm in memory for `300 s` idle (`idle_timeout`) so subsequent requests avoid the ~1 s cold load.
+- Local app timing benchmarks for `shelp:g270-v2` are not committed yet (`v2` accuracy was scored in the Kaggle training notebook); `g270-v2` drops the v1 system prompt (shorter prompt prefill), though its completions can optionally include `alt:` lines.
+
 ## Training setup
 
 | | `shelp:g270` v1 | `shelp:s135` v1 | `shelp:g270-v2` (Version 2) |

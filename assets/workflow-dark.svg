@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="635" viewBox="0 0 1300 635" role="img" aria-labelledby="wf-title wf-desc">
+  <title id="wf-title">shelp runtime application workflow</title>
+  <desc id="wf-desc">Animated diagram of how shelp processes a terminal request from shell hook to lookup table or local llama.cpp daemon, safety guardrails, syntax/PATH check, and next-prompt injection.</desc>
+  <style>
+    .flow-teal { stroke: #2dd4bf; stroke-width: 2.6; stroke-dasharray: 8 6; fill: none; animation: flow 1.1s linear infinite; }
+    .flow-orange { stroke: #fb923c; stroke-width: 2.6; stroke-dasharray: 8 6; fill: none; animation: flow 1.1s linear infinite; }
+    .flow-green { stroke: #3fb950; stroke-width: 2.6; stroke-dasharray: 8 6; fill: none; animation: flow 1.2s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -28; } }
+    @keyframes pulse-n1 { 0%, 0.0%, 12.61%, 100% { stroke: #30363d; stroke-width: 1.8; } 2.0%, 11.11% { stroke: #2dd4bf; stroke-width: 3.2; } }
+#n1-box { animation: pulse-n1 18s infinite; }@keyframes pulse-n2 { 0%, 11.11%, 23.72%, 100% { stroke: #30363d; stroke-width: 1.8; } 13.11%, 22.22% { stroke: #2dd4bf; stroke-width: 3.2; } }
+#n2-box { animation: pulse-n2 18s infinite; }@keyframes pulse-n3 { 0%, 22.22%, 34.83%, 100% { stroke: #30363d; stroke-width: 1.8; } 24.22%, 33.33% { stroke: #3fb950; stroke-width: 3.2; } }
+#n3-box { animation: pulse-n3 18s infinite; }@keyframes pulse-n4 { 0%, 33.33%, 45.94%, 100% { stroke: #30363d; stroke-width: 1.8; } 35.33%, 44.44% { stroke: #fb923c; stroke-width: 3.2; } }
+#n4-box { animation: pulse-n4 18s infinite; }@keyframes pulse-n5 { 0%, 44.44%, 57.06%, 100% { stroke: #30363d; stroke-width: 1.8; } 46.44%, 55.56% { stroke: #fb923c; stroke-width: 3.2; } }
+#n5-box { animation: pulse-n5 18s infinite; }@keyframes pulse-n6 { 0%, 55.56%, 68.17%, 100% { stroke: #30363d; stroke-width: 1.8; } 57.56%, 66.67% { stroke: #fb923c; stroke-width: 3.2; } }
+#n6-box { animation: pulse-n6 18s infinite; }@keyframes pulse-n7 { 0%, 66.67%, 79.28%, 100% { stroke: #30363d; stroke-width: 1.8; } 68.67%, 77.78% { stroke: #fb923c; stroke-width: 3.2; } }
+#n7-box { animation: pulse-n7 18s infinite; }@keyframes pulse-n8 { 0%, 77.78%, 90.39%, 100% { stroke: #30363d; stroke-width: 1.8; } 79.78%, 88.89% { stroke: #2dd4bf; stroke-width: 3.2; } }
+#n8-box { animation: pulse-n8 18s infinite; }@keyframes pulse-n9 { 0%, 88.89%, 99.5%, 100% { stroke: #30363d; stroke-width: 1.8; } 90.89%, 100.0% { stroke: #3fb950; stroke-width: 3.2; } }
+#n9-box { animation: pulse-n9 18s infinite; }
+  </style>
+
+  <defs>
+    <marker id="arr-t" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#2dd4bf"/></marker>
+    <marker id="arr-o" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#fb923c"/></marker>
+    <marker id="arr-g" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#3fb950"/></marker>
+  </defs>
+
+  <rect width="1300" height="635" rx="16" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="19" font-weight="800" fill="#e6edf3">
+    <tspan fill="#2dd4bf" font-family="ui-monospace, Menlo, monospace">shell</tspan> + <tspan fill="#fb923c" font-family="ui-monospace, Menlo, monospace">help</tspan> = shelp — Live Runtime Workflow
+  </text>
+  <text x="1272" y="38" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8b949e">shelp &lt;request&gt; -&gt; next prompt (never auto-runs)</text>
+
+  <!-- Animated Flow Wires -->
+  <!-- Row 1: 1 -> 2 -> 3 -->
+  <path d="M366,128 L440,128" class="flow-teal" marker-end="url(#arr-t)"/>
+  <path d="M802,128 L876,128" class="flow-teal" marker-end="url(#arr-t)"/>
+
+  <!-- Fast Path: 3 -> 7 -->
+  <path d="M1250,128 L1278,128 L1278,412 L220,412 L220,444" class="flow-green" marker-end="url(#arr-g)"/>
+  <rect x="1156" y="209" width="108" height="24" rx="6" fill="#0d1117" stroke="#3fb950" stroke-width="1"/>
+  <text x="1210" y="225" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#3fb950">HIT (~0 ms)</text>
+
+  <!-- Miss Path: 3 -> 4 -> 5 -> 6 -> 7 -->
+  <path d="M1066,192 L1066,222 L196,222 L196,250" class="flow-orange" marker-end="url(#arr-o)"/>
+  <rect x="468" y="209" width="320" height="24" rx="6" fill="#0d1117" stroke="#fb923c" stroke-width="1"/>
+  <text x="628" y="225" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#fb923c">MISS (or --no-lookup) -&gt; Unix Socket</text>
+
+  <path d="M366,320 L440,320" class="flow-orange" marker-end="url(#arr-o)"/>
+  <path d="M802,320 L876,320" class="flow-orange" marker-end="url(#arr-o)"/>
+  <path d="M1066,384 L1066,430 L124,430 L124,444" class="flow-orange" marker-end="url(#arr-o)"/>
+
+  <!-- Row 3: 7 -> 8 -> 9 and Lookup Hit bypass 7 -> 9 -->
+  <path d="M366,514 L440,514" class="flow-teal" marker-end="url(#arr-t)"/>
+  <path d="M802,514 L876,514" class="flow-green" marker-end="url(#arr-g)"/>
+  <path d="M266,578 L266,604 L1066,604 L1066,584" class="flow-green" marker-end="url(#arr-g)"/>
+  <rect x="520" y="591" width="268" height="24" rx="6" fill="#0d1117" stroke="#3fb950" stroke-width="1"/>
+  <text x="654" y="607" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#3fb950">Lookup hit skips syntax re-check</text>
+
+  
+  <g id="n1">
+    <rect id="n1-box" x="26" y="64" width="340" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="42" y="92" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">1. Shell Hook / Alt-s</text>
+    <rect x="278" y="77" width="74" height="20" rx="5" fill="#2dd4bf" fill-opacity="0.14"/>
+    <text x="315" y="91" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#2dd4bf">INPUT</text>
+    <text x="42" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Intercepts `shelp &lt;request&gt;` (or Alt-s)</text>
+    <text x="42" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Runs `command shelp --hook`</text>
+    <rect x="40" y="148" width="312" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="50" y="166" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/shell/shelp.bash | .zsh · hooks.rs</text>
+  </g>
+  <g id="n2">
+    <rect id="n2-box" x="446" y="64" width="356" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="462" y="92" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">2. CLI, Config &amp; Detect</text>
+    <rect x="714" y="77" width="74" height="20" rx="5" fill="#2dd4bf" fill-opacity="0.14"/>
+    <text x="751" y="91" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#2dd4bf">PARSE</text>
+    <text x="462" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Reads config.toml &amp; env, detects OS</text>
+    <text x="462" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">`debian`/`macos` + `bash`/`zsh`, model</text>
+    <rect x="460" y="148" width="328" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="470" y="166" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/main.rs · config.rs · detect.rs</text>
+  </g>
+  <g id="n3">
+    <rect id="n3-box" x="882" y="64" width="368" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="898" y="92" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">3. Verified Lookup Table</text>
+    <rect x="1162" y="77" width="74" height="20" rx="5" fill="#3fb950" fill-opacity="0.14"/>
+    <text x="1199" y="91" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#3fb950">FAST PATH</text>
+    <text x="898" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">4-tier match: exact, word-set, slots,</text>
+    <text x="898" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">strict fuzzy + polarity vetoes</text>
+    <rect x="896" y="148" width="340" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="906" y="166" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/lookup.rs · lookup_norm.rs</text>
+  </g>
+  <g id="n4">
+    <rect id="n4-box" x="26" y="256" width="340" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="42" y="284" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">4. Unix-Socket Client</text>
+    <rect x="278" y="269" width="74" height="20" rx="5" fill="#fb923c" fill-opacity="0.14"/>
+    <text x="315" y="283" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#fb923c">IPC</text>
+    <text x="42" y="308" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Connects to daemon.sock (spawns</text>
+    <text x="42" y="326" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">detached daemon if asleep) -> JSON Ask</text>
+    <rect x="40" y="340" width="312" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="50" y="358" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/client.rs · protocol.rs</text>
+  </g>
+  <g id="n5">
+    <rect id="n5-box" x="446" y="256" width="356" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="462" y="284" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">5. Warm Model Daemon</text>
+    <rect x="714" y="269" width="74" height="20" rx="5" fill="#fb923c" fill-opacity="0.14"/>
+    <text x="751" y="283" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#fb923c">CACHE</text>
+    <text x="462" y="308" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Holds daemon.lock; keeps GGUF hot</text>
+    <text x="462" y="326" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">in RAM; auto-unloads after 300s idle</text>
+    <rect x="460" y="340" width="328" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="470" y="358" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/daemon.rs · models.rs</text>
+  </g>
+  <g id="n6">
+    <rect id="n6-box" x="882" y="256" width="368" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="898" y="284" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">6. Prompt &amp; llama.cpp</text>
+    <rect x="1162" y="269" width="74" height="20" rx="5" fill="#fb923c" fill-opacity="0.14"/>
+    <text x="1199" y="283" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#fb923c">CPU AI</text>
+    <text x="898" y="308" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Renders V1/V2 prompt; greedy CPU</text>
+    <text x="898" y="326" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">decode (llama-cpp-2); parses 3 lines</text>
+    <rect x="896" y="340" width="340" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="906" y="358" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/prompt.rs · engine.rs</text>
+  </g>
+  <g id="n7">
+    <rect id="n7-box" x="26" y="450" width="340" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="42" y="478" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">7. Safety Guardrails</text>
+    <rect x="278" y="463" width="74" height="20" rx="5" fill="#fb923c" fill-opacity="0.14"/>
+    <text x="315" y="477" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#fb923c">GUARD</text>
+    <text x="42" y="502" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Never lowers label: raises risky `safe`</text>
+    <text x="42" y="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">(rm, sudo, dd...) -> `confirm`</text>
+    <rect x="40" y="534" width="312" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="50" y="552" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/guard.rs</text>
+  </g>
+  <g id="n8">
+    <rect id="n8-box" x="446" y="450" width="356" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="462" y="478" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">8. Syntax &amp; $PATH Check</text>
+    <rect x="714" y="463" width="74" height="20" rx="5" fill="#2dd4bf" fill-opacity="0.14"/>
+    <text x="751" y="477" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#2dd4bf">VERIFY</text>
+    <text x="462" y="502" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">On model outputs: bash/zsh -n (500ms),</text>
+    <text x="462" y="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">lexes pipes/subshells, $PATH &amp; flags</text>
+    <rect x="460" y="534" width="328" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="470" y="552" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/check.rs</text>
+  </g>
+  <g id="n9">
+    <rect id="n9-box" x="882" y="450" width="368" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.8"/>
+    <text x="898" y="478" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="14.5" font-weight="700" fill="#e6edf3">9. Card &amp; Next Prompt</text>
+    <rect x="1162" y="463" width="74" height="20" rx="5" fill="#3fb950" fill-opacity="0.14"/>
+    <text x="1199" y="477" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#3fb950">OUTPUT</text>
+    <text x="898" y="502" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">Card -> stderr; command -> stdout into</text>
+    <text x="898" y="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif" font-size="12" fill="#8b949e">READLINE_LINE / print -z (never runs)</text>
+    <rect x="896" y="534" width="340" height="28" rx="6" fill="#0d1117" stroke="#262c34" stroke-width="1"/>
+    <text x="906" y="552" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#79c0ff">app/src/main.rs -&gt; shelp.bash | .zsh</text>
+  </g>
+</svg>

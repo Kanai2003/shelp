@@ -72,6 +72,18 @@ minutes after your last request.
 
 All options, the config file and how it works: **[docs/USAGE.md](docs/USAGE.md)**.
 
+## Architecture & Workflow
+
+How `shelp` processes a request from your terminal prompt to the next prompt line (and the exact file for each stage):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/workflow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/workflow-light.svg">
+  <img alt="shelp live runtime application workflow" src="assets/workflow-light.svg" width="760">
+</picture>
+
+Interactive animated HTML version: **[docs/workflow.html](docs/workflow.html)** · Step-by-step file guide: **[docs/WORKFLOW.md](docs/WORKFLOW.md)**.
+
 ## Models
 
 | Model | Size | Notes |
@@ -96,6 +108,7 @@ files: [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp).
 |---|---|
 | [Install](docs/INSTALL.md) | quick install, `.deb` / `.pkg`, choosing a model, uninstall, building from source |
 | [Usage](docs/USAGE.md) | options, configuration, how it works, safety labels |
+| [Workflow & Architecture](docs/WORKFLOW.md) | animated end-to-end pipeline and file-by-file map |
 | [Models](docs/MODELS.md) and [Evaluation](docs/EVALUATION.md) | the three models, accuracy, training setup |
 | [Contributing](CONTRIBUTING.md) | development setup, checks, dataset and training pipeline, repository layout |
 | [Releasing](docs/RELEASING.md) | for maintainers: model upload and the Release workflow |
