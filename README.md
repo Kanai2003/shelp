@@ -40,10 +40,26 @@ Macs** (macOS 13+). Intel Macs and Windows are not supported yet.
 Then turn on the shell hook, so suggested commands land on your prompt line, and open a new
 terminal:
 
+<table>
+<tr><td>
+
+**bash** (default on Linux)
+
 ```sh
-echo 'eval "$(shelp init bash)"' >> ~/.bashrc    # bash (Linux)
-echo 'eval "$(shelp init zsh)"' >> ~/.zshrc      # zsh (macOS)
+echo 'eval "$(shelp init bash)"' >> ~/.bashrc
 ```
+
+</td></tr>
+<tr><td>
+
+**zsh** (default on macOS)
+
+```sh
+echo 'eval "$(shelp init zsh)"' >> ~/.zshrc
+```
+
+</td></tr>
+</table>
 
 ```console
 $ shelp what is my ip address
