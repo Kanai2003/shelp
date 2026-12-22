@@ -24,7 +24,7 @@ your prompt for you to read, edit and run.
 ![shelp turns "undo the last commit but keep the changes" into git reset --soft HEAD~1 and puts it on the next prompt, turns the misspelled "find me files biger than 100mb" into find . -type f -size +100M, and refuses "rm -rf / please". The user name in the prompt is blurred. Under the terminal: shelp:g270-v2, a LoRA fine-tune of Gemma 3 270M, 8-bit GGUF, about 292 MB, runs offline on the CPU; github.com/Kanai2003/shelp and huggingface.co/Kanai2003/shelp](docs/media/shelp-demo.gif)
 
 > [!WARNING]
-> **v0.2.0 is a preview.** The models are small and make mistakes, especially on tasks they
+> **v0.2.1 is a preview.** The models are small and make mistakes, especially on tasks they
 > have never seen. **Always read the command before you press Enter.**
 > [How accurate is it?](docs/EVALUATION.md)
 

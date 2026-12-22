@@ -5,10 +5,19 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22 (preview)
+
 ### Packaging
 - `install.sh` has a proper terminal display: one progress line per download (size, speed,
   time left), a check mark once its checksum matches, and numbered next steps. It prints plain
   lines when the output is not a terminal, and respects `NO_COLOR`.
+
+### Docs
+- README demo GIF cut from real recordings, with the model and links under the terminal;
+  the bash and zsh hook commands have separate copy buttons. The README is shorter, with
+  details moved to `docs/INSTALL.md`, `docs/USAGE.md`, `docs/MODELS.md` and
+  `docs/RELEASING.md`. New `docs/WORKFLOW.md` and `docs/workflow.html` show how a request
+  flows through shelp.
 
 ## [0.2.0] - 2026-12-19 (preview)
 

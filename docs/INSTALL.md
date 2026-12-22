@@ -1,6 +1,6 @@
 # Installing shelp
 
-shelp v0.2.0 is a **preview**. It runs on:
+shelp v0.2.1 is a **preview**. It runs on:
 
 - **Linux:** Ubuntu 22.04 or newer, Debian 12 or newer (and other distributions with glibc
   2.35 or newer), amd64 or arm64.
