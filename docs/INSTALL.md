@@ -1,6 +1,6 @@
 # Installing shelp
 
-shelp v0.2.1 is a **preview**. It runs on:
+shelp v0.2.2 is a **preview**. It runs on:
 
 - **Linux:** Ubuntu 22.04 or newer, Debian 12 or newer (and other distributions with glibc
   2.35 or newer), amd64 or arm64.
@@ -26,6 +26,9 @@ against `SHA256SUMS` before installing anything.
 | Intel Mac, Windows, Linux without `apt` or `dpkg-deb` (for example Fedora or Arch without the `dpkg` package), Alpine (musl), 32-bit | Not supported yet: the script stops with a message and changes nothing. |
 
 It needs `curl` (or `wget`) and `sha256sum` (or `shasum`), which these systems already have.
+Run the same command to upgrade: a model that is already installed and up to date is not
+downloaded again. If a model download breaks off, run the command again to continue it; the
+unfinished file waits in `~/.cache/shelp-install` and is removed once the install succeeds.
 When it installs into `~/.local`, it tells you if `~/.local/bin` is not on your `PATH`.
 
 Options go after `sh -s --`:

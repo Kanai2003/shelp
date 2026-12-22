@@ -13,6 +13,9 @@
 #     URLs, that a missing terminal without -y prints the command instead, and that a bad
 #     checksum aborts before apt
 #   - Linux without apt (SHELP_NO_APT=1): unpacks dummy .debs with dpkg-deb into a temp HOME
+#   - a model that is installed and up to date is not downloaded again; a damaged one is
+#   - a cut model download continues, in the same run and in the next, with curl and GNU wget; also
+#     a server without Range, a damaged unfinished file and an unsafe cache folder
 #   - macOS (uname shim: Darwin/arm64) without brew: tarball + model into a temp HOME;
 #     with a fake brew: tarball unless SHELP_USE_BREW=1, then `brew tap kanai2003/tap` +
 #     `brew install shelp`; Intel Mac refused
@@ -27,8 +30,8 @@ INSTALL="$PKG/install.sh"
 SH="${SHELP_TEST_SH:-sh}"
 PASS=0 FAIL=0
 T="$(mktemp -d)"
-SERVER_PID=""
-cleanup() { [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null; rm -rf "$T"; }
+SERVER_PID="" RANGE_PID=""
+cleanup() { kill ${SERVER_PID:+"$SERVER_PID"} ${RANGE_PID:+"$RANGE_PID"} 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
 
 ok() { PASS=$((PASS + 1)); echo "ok   - $1"; }
@@ -142,7 +145,7 @@ run_install() {
   local name="$1" shims="$2" home="$3"; shift 4
   OUTF="$T/$name.out"
   mkdir -p "$home"
-  env -i PATH="$shims:/usr/bin:/bin" HOME="$home" SHELL=/bin/bash SHELP_BASE_URL="$BASE" SHELP_MODELS_URL="$BASE/hf" \
+  env -i PATH="$shims${ONLY_SHIMS-:/usr/bin:/bin}" HOME="$home" SHELL=/bin/bash SHELP_BASE_URL="$BASE" SHELP_MODELS_URL="$BASE/hf" \
     ${XENV:+$XENV} "${NOTTY[@]}" "$SH" "$INSTALL" "$@" > "$OUTF" 2>&1 < /dev/null
 }
 if [ "$(id -u)" = 0 ]; then SUDO_PFX=""; else SUDO_PFX="sudo "; fi
@@ -225,6 +228,124 @@ if command -v dpkg-deb >/dev/null 2>&1; then
 else
   echo "skip - dpkg-deb not installed (no-apt path)"
 fi
+
+# ---------- models: skip when up to date, continue when cut ----------
+# A release that lists its model files, on a server with Range support. $CTL/cut: bytes to send
+# before dropping the connection of a model download; $CTL/norange: ignore Range.
+CTL="$T/ctl"; mkdir -p "$CTL" "$SRV/download/v0.2.0"
+cp "$REL"/*.deb "$SRV/download/v0.2.0/"
+cat "$REL/SHA256SUMS" "$MOD/SHA256SUMS" > "$SRV/download/v0.2.0/SHA256SUMS"
+cat > "$T/range.py" <<'EOF'
+import http.server, os, re, sys
+srv, ctl = sys.argv[1:3]
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        data = open(srv + self.path, "rb").read()
+        rng = re.match(r"bytes=(\d+)-", self.headers.get("Range") or "")
+        start = int(rng[1]) if rng and not os.path.exists(ctl + "/norange") else 0
+        end = len(data)
+        if "model" in self.path and os.path.exists(ctl + "/cut"):
+            end = start + int(open(ctl + "/cut").read())
+        with open(ctl + "/log", "a") as f: print("GET", self.path, "from", start, file=f)
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Length", str(len(data) - start))
+        if start: self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+        self.end_headers()
+        self.wfile.write(data[start:end])
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+open(ctl + "/port.new", "w").write(str(s.server_port)); os.rename(ctl + "/port.new", ctl + "/port")
+s.serve_forever()
+EOF
+python3 "$T/range.py" "$SRV" "$CTL" 2>/dev/null &
+RANGE_PID=$!
+for _ in $(seq 50); do [ -s "$CTL/port" ] && break; sleep 0.1; done
+MDEB="shelp-model-g270-v2_all.deb"
+MGET="GET /download/v0.2.0/$MDEB from"
+MSUM="$(sha "$REL/$MDEB")"
+# with_range NAME SHIMDIR HOME -- ARGS...: run_install against that server, with an empty log
+with_range() {
+  local BASE; BASE="http://127.0.0.1:$(cat "$CTL/port")"
+  : > "$CTL/log"
+  run_install "$@"
+}
+hasnt() { ! has "$@"; }
+
+# apt: a dpkg-query that reports the model package as installed, with its file in $T/sysmodel
+S="$T/shim-skip"; make_shims "$S" Linux x86_64
+mkdir -p "$T/sysmodel"; cp "$MOD/shelp-g270-v2.gguf" "$T/sysmodel/"
+cat > "$S/dpkg-query" <<EOF
+#!/bin/sh
+case "\$*" in
+  "-W "*" shelp-model-g270-v2") printf 'install ok installed' ;;
+  "-L shelp-model-g270-v2") echo "$T/sysmodel/shelp-g270-v2.gguf" ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$S/dpkg-query"
+with_range skip-apt "$S" "$T/h-skip" -- -y --version 0.2.0; rc=$?
+check "apt, model up to date: exit 0" [ $rc = 0 ]
+check "apt, model up to date: only shelp installed" has "$S/log" "apt install -y ./shelp_amd64.deb |"
+check "apt, model up to date: not downloaded" hasnt "$CTL/log" "$MDEB"
+check "apt, model up to date: says so" has "$OUTF" "shelp-g270-v2.gguf already installed and up to date"
+with_range skip-s135 "$S" "$T/h-skip" -- -y --version 0.2.0 --with-s135
+check "apt, --with-s135: only the missing model" has "$S/log" "apt install -y ./shelp_amd64.deb ./shelp-model-s135_all.deb |"
+run_install skip-old "$S" "$T/h-skip" -- -y --version 0.1.0
+check "apt, release without model hashes: downloaded" has "$S/log" "apt install -y ./shelp_amd64.deb ./$MDEB"
+echo x >> "$T/sysmodel/shelp-g270-v2.gguf"
+with_range skip-damaged "$S" "$T/h-skip" -- -y --version 0.2.0
+check "apt, damaged model: downloaded and reinstalled" has "$S/log" "apt install -y --reinstall ./shelp_amd64.deb ./$MDEB"
+
+# continue_tests TOOL SHIMDIR: without apt, into ~/.local
+continue_tests() {
+  local t="$1" S="$2" H="$T/h-cont-$1" XENV="SHELP_NO_APT=1" K
+  K="$H/.cache/shelp-install"
+  installed() { cmp -s "$MOD/shelp-g270-v2.gguf" "$H/.local/share/shelp/models/shelp-g270-v2.gguf" && [ ! -e "$K" ]; }
+  # unfinished MODE COMMAND...: nothing installed, and an unfinished download with COMMAND's output
+  unfinished() { rm -rf "$H/.local"; mkdir -p "$K"; chmod "$1" "$K"; shift; "$@" > "$K/$MDEB.$MSUM"; }
+
+  echo 3000 > "$CTL/cut"
+  with_range "cut-$t" "$S" "$H" -- --version 0.2.0
+  check "$t, cut download: continued in the same run" has "$CTL/log" "$MGET 3000"
+  check "$t, cut download: installed, nothing kept" installed
+  rm "$CTL/cut"
+  with_range "again-$t" "$S" "$H" -- --version 0.2.0
+  check "$t, model up to date: not downloaded" hasnt "$CTL/log" "$MDEB"
+  check "$t, model up to date: still installed" installed
+
+  unfinished 700 head -c 1000 "$REL/$MDEB"; echo old > "$K/$MDEB.0123"
+  with_range "next-$t" "$S" "$H" -- --version 0.2.0
+  check "$t, next run: continued" has "$CTL/log" "$MGET 1000"
+  check "$t, next run: installed, nothing kept" installed
+
+  unfinished 700 head -c 1000 /dev/urandom
+  with_range "damaged-$t" "$S" "$H" -- --version 0.2.0
+  check "$t, damaged unfinished file: started over" has "$CTL/log" "$MGET 0"
+  check "$t, damaged unfinished file: installed" installed
+
+  unfinished 700 head -c 1000 "$REL/$MDEB"; touch "$CTL/norange"
+  with_range "norange-$t" "$S" "$H" -- --version 0.2.0
+  check "$t, server without Range: installed" installed
+  rm "$CTL/norange"
+
+  unfinished 777 head -c 1000 "$REL/$MDEB"
+  with_range "unsafe-$t" "$S" "$H" -- --version 0.2.0
+  check "$t, cache folder open to others: not used" has "$CTL/log" "$MGET 0"
+}
+if command -v dpkg-deb >/dev/null 2>&1; then
+  S="$T/shim-cont"; make_shims "$S" Linux x86_64
+  if command -v curl >/dev/null 2>&1; then continue_tests curl "$S"; fi
+  if wget --version 2>/dev/null | grep -q '^GNU Wget 1'; then
+    # a PATH without curl
+    S="$T/shim-wget"; make_shims "$S" Linux x86_64
+    for c in "$SH" setsid wget awk sed grep tail head cat cp mv ln rm rmdir mkdir mktemp chmod ls id \
+             basename sleep sha256sum dpkg-deb tar xz; do
+      ln -sf "$(PATH="/usr/bin:/bin:$PATH"; type -P "$c")" "$S/${c##*/}"
+    done
+    ONLY_SHIMS="" continue_tests wget "$S"
+  fi
+fi
+kill "$RANGE_PID"; RANGE_PID=""
 
 # ---------- macOS arm64 without brew ----------
 {

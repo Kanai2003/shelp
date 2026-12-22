@@ -30,6 +30,7 @@
 #   SHELP_USE_BREW=1 on macOS, install with Homebrew (`brew tap kanai2003/tap`) instead of
 #                   the release tarball. Off by default: the tap is not published yet.
 #   SHELP_NO_APT=1  on Linux, do not use apt (use the user-local install from the .deb files)
+#   XDG_CACHE_HOME  where unfinished model downloads wait (default ~/.cache), in shelp-install/
 #   NO_COLOR        any value: no colours
 #
 # Output: on a terminal, short steps with one progress line per download. When the output is
@@ -42,6 +43,8 @@
 #   Other Linux amd64/arm64: unpacks the same .deb files with dpkg-deb into ~/.local.
 #   macOS Apple Silicon: the tarball + model from the release into ~/.local
 #     (or `brew tap kanai2003/tap && brew install shelp` with SHELP_USE_BREW=1).
+#   A model that is already installed and has the hash listed in SHA256SUMS is not downloaded.
+#   A model download that breaks off is continued, now or by the next run.
 # Exit codes: 0 ok (or command printed for you to run), 1 error / unsupported, 2 usage.
 
 set -eu
@@ -56,8 +59,14 @@ YES=0
 DRY=0
 TAP="kanai2003/tap"
 TMP=""
-
 CHILD=""
+
+# Unfinished model downloads are kept here; $KEEP is this folder or $TMP (see keep_dir).
+case "${XDG_CACHE_HOME:-}" in
+  /*) CACHE="$XDG_CACHE_HOME/shelp-install" ;;
+  *) CACHE="$HOME/.cache/shelp-install" ;;
+esac
+KEEP=""
 
 # ---------- output ----------
 
@@ -99,7 +108,17 @@ die() {
   else
     printf 'shelp-install: error: %s\n' "$*" >&2
   fi
+  kept_hint
   exit 1
+}
+# kept_hint: tell the user when a model download is there for the next run.
+kept_hint() {
+  [ "$KEEP" = "$CACHE" ] || return 0
+  for _k in "$KEEP"/shelp-*; do
+    [ -s "$_k" ] || continue
+    warn "The model download is kept: run the same command again to continue."
+    return 0
+  done
 }
 usage_error() { warn "$*"; exit 2; }
 
@@ -166,6 +185,7 @@ MODELS_URL="${SHELP_MODELS_URL:-https://huggingface.co/Kanai2003/shelp/resolve/m
 MODELS_URL="${MODELS_URL%/}"
 
 cleanup() {
+  set +e   # the terminal may be gone
   if [ -n "$CHILD" ]; then
     kill "$CHILD" 2>/dev/null || true
     wait "$CHILD" 2>/dev/null || true
@@ -173,21 +193,29 @@ cleanup() {
   fi
   line_clear
   [ -n "$TMP" ] && [ -d "$TMP" ] && rm -rf "$TMP"
+  if [ "$KEEP" = "$CACHE" ]; then
+    rm -f "$KEEP/pid"
+    rmdir "$KEEP" 2>/dev/null || true   # unless a download is kept
+  fi
   return 0
 }
 interrupted() {
+  set +e
   if [ "$UI" = 1 ]; then line_clear; printf '\n%s\n' "${IND}Cancelled." >&2; fi
+  kept_hint
   exit 1
 }
 trap cleanup EXIT
-trap interrupted INT TERM
+trap interrupted HUP INT TERM
 
 # ---------- helpers ----------
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
 if have curl; then DOWNLOADER=curl
-elif have wget; then DOWNLOADER=wget
+elif have wget; then
+  DOWNLOADER=wget
+  if wget --version 2>/dev/null | grep -q '^GNU Wget 1'; then DOWNLOADER=gnuwget; fi
 else DOWNLOADER=""; fi
 
 # label_of FILE: the name shown to the user, in $LABEL.
@@ -216,11 +244,13 @@ human() {
   else HUMAN="$1 B"; fi
 }
 
-# total_size HEADERS: Content-Length of the final (2xx) response, in $TOTAL; 0 while unknown.
+# total_size HEADERS: size of the whole file, from the final (2xx) response, in $TOTAL; 0 while unknown.
+# When a download continues, Content-Length is only the rest; Content-Range ends in "/<whole size>".
 total_size() {
-  TOTAL=$(awk '$1 ~ /^HTTP\// { code = $2; len = "" }
+  TOTAL=$(awk '$1 ~ /^HTTP\// { code = $2; len = ""; all = "" }
     tolower($1) == "content-length:" { len = $2; gsub(/[^0-9]/, "", len) }
-    END { if (code ~ /^2/) print len }' "$1" 2>/dev/null) || TOTAL=""
+    tolower($1) == "content-range:" { all = $0; sub(/.*\//, "", all); gsub(/[^0-9]/, "", all) }
+    END { if (code == 206) print all; else if (code ~ /^2/) print len }' "$1" 2>/dev/null) || TOTAL=""
   TOTAL="${TOTAL:-0}"
 }
 
@@ -283,27 +313,51 @@ draw() {
   fi
 }
 
-# download_ui URL FILE: like the plain download, but in the background, with a progress line.
-download_ui() {
-  label_of "$2"
-  _hdr="$TMP/.headers" _err="$TMP/.errors"
-  rm -f "$_hdr" "$_err"
-  if [ "$DOWNLOADER" = curl ]; then
-    curl -fsSL --retry 3 -D "$_hdr" -o "$2" "$1" 2>"$_err" &
-  elif wget --version 2>/dev/null | grep -q '^GNU Wget 1'; then
+# get URL FILE [continue]: one download with curl or wget, which replaces the (sub)shell, so that
+# $! is its process id. Gives up when nothing arrives for 30 seconds.
+get() {
+  case "$DOWNLOADER" in
+    curl)
+      # Without --retry when continuing: curl would drop what this try has added.
+      if [ -n "${3:-}" ]; then set -- "$1" "$2" -C -; else set -- "$1" "$2" --retry 3; fi
+      exec curl -fsSL "$3" "$4" --connect-timeout 30 --speed-limit 1 --speed-time 30 \
+        -D "$_hdr" -o "$2" "$1" ;;
     # GNU wget prints the response headers (-S) and errors to stderr.
-    _hdr="$_err"
-    wget -nv -S -O "$2" "$1" 2>"$_err" &
+    gnuwget) if [ -n "${3:-}" ]; then _n=1; else _n=4; fi
+      exec wget -nv -S -t "$_n" -T 30 ${3:+-c} -O "$2" "$1" ;;
+    *) exec wget -q -T 30 ${3:+-c} -O "$2" "$1" ;;
+  esac
+}
+
+# transfer URL FILE [continue]: run get, on a terminal in the background with a progress line.
+# Sets RC (exit code), CODE (last HTTP status, if known) and WHY (the error message).
+transfer() {
+  _hdr="$TMP/.headers" _err="$TMP/.errors"
+  [ "$DOWNLOADER" = curl ] || _hdr="$_err"
+  rm -f "$_hdr" "$_err"
+  RC=0
+  if [ "$UI" = 1 ]; then
+    get "$@" 2>"$_err" &
+    CHILD=$!
+    watch_child "$2"
+    wait "$CHILD" || RC=$?
+    CHILD=""
   else
-    wget -q -O "$2" "$1" 2>"$_err" &
+    (get "$@") 2>"$_err" || RC=$?
   fi
-  CHILD=$!
+  CODE=$(sed -n 's/.*HTTP\/[0-9.]* \([1-5][0-9][0-9]\).*/\1/p' "$_hdr" 2>/dev/null | tail -n 1) || CODE=""
+  if [ "$DOWNLOADER" = curl ]; then WHY=$(tail -n 1 "$_err")
+  else WHY=$(grep -i 'error\|failed\|unable\|cannot' "$_err" | tail -n 1) || WHY=""; fi
+}
+
+# watch_child FILE: draw the progress line until $CHILD has finished writing FILE.
+watch_child() {
   PROGRESS=1
   printf '\033[?25l' >&2
   TICKS=0 SIZE=0 TOTAL=0 RATE=0 _now=0 _seen=""
   columns
   while kill -0 "$CHILD" 2>/dev/null; do
-    size_of "$2"
+    size_of "$1"
     [ "$TOTAL" -gt 0 ] || total_size "$_hdr"
     _t=$(date +%s)
     if [ "$_now" = 0 ]; then _now="$_t"
@@ -322,34 +376,130 @@ download_ui() {
     TICKS=$((TICKS + 1))
     sleep 0.1 2>/dev/null || sleep 1
   done
-  _rc=0
-  wait "$CHILD" || _rc=$?
-  CHILD=""
-  if [ "$_rc" != 0 ]; then
+}
+
+# failed URL: a download did not work; say why ($WHY) and stop.
+failed() {
+  if [ "$UI" = 1 ]; then
     row "$RED$BAD_MARK$RESET" "$LABEL" "" "download failed"
-    if [ "$DOWNLOADER" = curl ]; then _why=$(tail -n 1 "$_err")
-    else _why=$(grep -i 'error\|failed\|unable\|cannot' "$_err" | tail -n 1) || _why=""; fi
-    die "download failed: $1${_why:+
-$IND  $_why}"
+    die "download failed: $1${WHY:+
+$IND  $WHY}"
   fi
-  size_of "$2"
-  case "$2" in
-    *SHA256SUMS) line_clear ;;
-    *) printf '\r%s  %-15s %s\033[K' "$IND" "$LABEL" "${DIM}checking$RESET" >&2 ;;
-  esac
+  [ -z "$WHY" ] || say "$WHY" >&2
+  die "download failed: $1"
+}
+
+# busy TEXT: replace the progress line of $LABEL by TEXT.
+busy() {
+  [ "$UI" = 1 ] || return 0
+  PROGRESS=1
+  printf '\r%s  %-15s %s\033[K' "$IND" "$LABEL" "$DIM$1$RESET" >&2
 }
 
 # download URL FILE
 download() {
   if [ "$DRY" = 1 ]; then say "${IND}would download $1"; return 0; fi
   [ -n "$DOWNLOADER" ] || die "need curl or wget"
-  if [ "$UI" = 1 ]; then download_ui "$1" "$2"; return 0; fi
   info "downloading $1"
-  if [ "$DOWNLOADER" = curl ]; then
-    curl -fsSL --retry 3 -o "$2" "$1" || die "download failed: $1"
+  label_of "$2"
+  transfer "$1" "$2"
+  [ "$RC" = 0 ] || failed "$1"
+  case "$2" in *SHA256SUMS) line_clear ;; *) busy checking ;; esac
+}
+
+# owned DIR: DIR is a real folder of this user; its mode goes in $MODE.
+owned() {
+  # shellcheck disable=SC2046
+  set -- $(ls -ldn "$1" 2>/dev/null)
+  MODE="${1:-}"
+  case "$MODE" in d*) [ "${3:-}" = "$(id -u)" ] ;; *) return 1 ;; esac
+}
+
+# keep_dir: choose $KEEP. $CACHE, if it is a folder that only this user can open and no other
+# installer is using it; otherwise $TMP, which is private too but does not outlive this run.
+keep_dir() {
+  [ -z "$KEEP" ] || return 0
+  KEEP="$TMP"
+  owned "$HOME/." || return 0   # for example root with another user's HOME
+  (umask 077; mkdir -p "$CACHE") 2>/dev/null || return 0
+  owned "$CACHE" || return 0
+  case "$MODE" in drwx--[-S]---*) ;; *) return 0 ;; esac
+  _pid=$(cat "$CACHE/pid" 2>/dev/null) || _pid=""
+  if [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null; then return 0; fi
+  (echo $$ > "$CACHE/pid") 2>/dev/null || return 0
+  KEEP="$CACHE"
+}
+
+# clear_kept: nothing is left to continue after a finished install.
+clear_kept() {
+  [ -d "$CACHE" ] || return 0
+  keep_dir
+  [ "$KEEP" != "$CACHE" ] || rm -f "$KEEP"/shelp-*
+}
+
+# download_rest URL FILE: download FILE, continuing what is there, also after a lost connection.
+# Returns 1 after four tries in a row that got no further.
+download_rest() {
+  _tries=0 _best=0
+  while :; do
+    size_of "$2"; _had="$SIZE"
+    transfer "$1" "$2" continue
+    if [ "$RC" = 0 ]; then
+      [ "$CODE" != 200 ] || FROM=0   # wget started over by itself
+      return 0
+    fi
+    # The server cannot continue files (curl's code 33) or has no such part of this one: start over.
+    if [ "$_had" -gt 0 ] && { [ "$RC" = 33 ] || [ "$CODE" = 416 ]; }; then
+      info "cannot continue; starting over"
+      rm -f "$2"; FROM=0
+      continue
+    fi
+    size_of "$2"
+    case "$CODE" in 408|429) ;; 4*) return 1 ;; esac
+    if [ "$_had" -gt 0 ]; then _floor="$_had"; else _floor="$_best"; fi
+    if [ "$SIZE" -gt "$_floor" ]; then _tries=0; else _tries=$((_tries + 1)); fi
+    [ "$SIZE" -le "$_best" ] || _best="$SIZE"
+    [ "$_tries" -lt 4 ] || return 1
+    human "$SIZE"
+    info "download interrupted${WHY:+ ($WHY)}; trying again from $HUMAN"
+    busy "connection lost, trying again"
+    sleep $((_tries + 1))
+  done
+}
+
+# download_model URL FILE SUMSFILE: like download and verify, but continues an unfinished download.
+# The unfinished file is named after the hash it must get, so a new model never continues an old one.
+download_model() {
+  if [ "$DRY" = 1 ]; then download "$1" "$2"; verify "$2" "$3"; return 0; fi
+  [ -n "$DOWNLOADER" ] || die "need curl or wget"
+  listed "$2" "$3"
+  keep_dir
+  _part="$KEEP/$_name.$_want"
+  for _old in "$KEEP/$_name".*; do [ "$_old" = "$_part" ] || rm -f "$_old"; done
+  label_of "$2"
+  size_of "$_part"; FROM="$SIZE"
+  if [ "$FROM" -gt 0 ]; then busy checking; fi
+  if [ "$FROM" -gt 0 ] && [ "$(sha256_of "$_part")" = "$_want" ]; then
+    NOTE="verified, downloaded earlier"
+    info "using $_name from an earlier run"
   else
-    wget -q -O "$2" "$1" || die "download failed: $1"
+    human "$FROM"
+    if [ "$FROM" = 0 ]; then info "downloading $1"; else info "continuing $1 from $HUMAN"; fi
+    download_rest "$1" "$_part" || failed "$1"
+    busy checking
+    if [ "$FROM" -gt 0 ] && [ "$(sha256_of "$_part")" != "$_want" ]; then
+      info "the continued file is damaged; starting over"
+      rm -f "$_part"; FROM=0
+      download_rest "$1" "$_part" || failed "$1"
+      busy checking
+    fi
+    human "$FROM"
+    [ "$FROM" = 0 ] || NOTE="verified, continued from $HUMAN"
   fi
+  # $2 is what gets installed, so that is the copy to verify.
+  ln "$_part" "$2" 2>/dev/null || cp "$_part" "$2" || die "cannot write $2"
+  verify "$2" "$3"
+  NOTE="" _part=""
 }
 
 sha256_of() {
@@ -359,22 +509,41 @@ sha256_of() {
   else die "need sha256sum, shasum or openssl to verify downloads"; fi
 }
 
+# listed FILE SUMSFILE: the hash that SUMSFILE has for FILE's basename ($_name), in $_want.
+listed() {
+  _name="${1##*/}"
+  _want=$(awk -v n="$_name" '{f=$2; sub(/^\*/, "", f); if (f == n) {print $1; exit}}' "$2")
+  [ -n "$_want" ] || [ -n "${3:-}" ] || die "$_name is not listed in SHA256SUMS; aborting"
+}
+
 # verify FILE SUMSFILE: FILE's basename must be listed in SUMSFILE with a matching hash.
+NOTE="" _part=""
 verify() {
   if [ "$DRY" = 1 ]; then say "${IND}would verify sha256 of $(basename "$1")"; return 0; fi
-  _name=$(basename "$1")
-  _want=$(awk -v n="$_name" '{f=$2; sub(/^\*/, "", f); if (f == n) {print $1; exit}}' "$2")
-  [ -n "$_want" ] || die "$_name is not listed in SHA256SUMS; aborting"
+  listed "$1" "$2"
   _got=$(sha256_of "$1")
   if [ "$_got" != "$_want" ] && [ "$UI" = 1 ]; then
     label_of "$1"; row "$RED$BAD_MARK$RESET" "$LABEL" "" "checksum mismatch"
   fi
+  [ "$_got" = "$_want" ] || [ -z "$_part" ] || rm -f "$_part"   # never continue a bad file
   [ "$_got" = "$_want" ] || die "checksum mismatch for $_name (expected $_want, got $_got); aborting"
   if [ "$UI" = 1 ]; then
     label_of "$1"; size_of "$1"; human "$SIZE"
-    row "$GREEN$OK_MARK$RESET" "$LABEL" "$HUMAN" "verified"
+    [ "$COLS" -ge 64 ] || NOTE=""
+    row "$GREEN$OK_MARK$RESET" "$LABEL" "$HUMAN" "${NOTE:-verified}"
   fi
   info "sha256 ok: $_name"
+}
+
+# up_to_date FILE SUMSFILE: FILE is there and has the hash SUMSFILE lists for it ($_want).
+up_to_date() {
+  listed "$1" "$2" optional
+  [ -n "$_want" ] && [ -f "$1" ] || return 1
+  label_of "$1"
+  busy checking
+  if [ "$(sha256_of "$1")" != "$_want" ]; then line_clear; return 1; fi
+  if [ "$UI" = 1 ]; then row "$GREEN$OK_MARK$RESET" "$LABEL" "" "already up to date"; fi
+  info "$_name already installed and up to date"
 }
 
 # can_prompt: a terminal is available to ask the user (stdin may be the piped script).
@@ -390,6 +559,7 @@ confirm() {
 }
 
 mktmp() {
+  [ -z "$TMP" ] || return 0
   if [ "$DRY" = 1 ]; then TMP="<tmpdir>"; return 0; fi
   TMP=$(mktemp -d 2>/dev/null || mktemp -d -t shelp-install) || die "cannot create a temp dir"
 }
@@ -413,17 +583,48 @@ if [ "$(id -u)" != 0 ]; then SUDO="sudo"; fi
 
 # ---------- installers ----------
 
-install_apt() {
-  _debs="shelp_${ARCH}.deb $(model_debs)"
+# package_file PACKAGE NAME: path of the file NAME that the installed PACKAGE put on this system.
+package_file() {
+  # shellcheck disable=SC2016
+  case "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" in
+    *" ok installed") dpkg-query -L "$1" | grep "/$2\$" | head -n 1 ;;
+  esac
+}
+
+# get_debs apt|local: download the packages to install into $TMP and list them in $DEBS.
+# Leaves out a model that is already installed (by its package, or in $PREFIX) and up to date.
+get_debs() {
+  DEBS="" REINSTALL=""
   mktmp
   title "Download"
   download "$REL_URL/SHA256SUMS" "$TMP/SHA256SUMS"
-  for _f in $_debs; do
-    download "$REL_URL/$_f" "$TMP/$_f"
-    verify "$TMP/$_f" "$TMP/SHA256SUMS"
+  for _f in "shelp_${ARCH}.deb" $(model_debs); do
+    case "$_f" in
+      shelp-model-*)
+        _pkg="${_f%_all.deb}"
+        _gguf="shelp-${_pkg#shelp-model-}.gguf"
+        if [ "$1" = apt ]; then _have=$(package_file "$_pkg" "$_gguf") || _have=""
+        else _have="$PREFIX/share/shelp/models/$_gguf"; fi
+        if [ "$DRY" = 1 ]; then
+          if [ -f "$_have" ]; then say "${IND}would skip the next file if $_have is up to date"; fi
+        elif [ -n "$_have" ]; then
+          if up_to_date "$_have" "$TMP/SHA256SUMS"; then continue; fi
+          # apt does not repair a damaged file of a package that has the same version.
+          [ -z "$_want" ] || REINSTALL=" --reinstall"
+        fi
+        download_model "$REL_URL/$_f" "$TMP/$_f" "$TMP/SHA256SUMS" ;;
+      *)
+        download "$REL_URL/$_f" "$TMP/$_f"
+        verify "$TMP/$_f" "$TMP/SHA256SUMS" ;;
+    esac
+    DEBS="$DEBS $_f"
   done
-  _args=""
-  for _f in $_debs; do _args="$_args ./$_f"; done
+}
+
+install_apt() {
+  get_debs apt
+  _args="$REINSTALL"
+  for _f in $DEBS; do _args="$_args ./$_f"; done
   _cmd="${SUDO:+$SUDO }apt install$_args"
   if [ "$DRY" = 1 ]; then
     say "${IND}would run (in the download dir): $_cmd"
@@ -453,24 +654,19 @@ install_deb_local() {
   have dpkg-deb || die "this Linux has neither apt nor dpkg-deb; not supported by the installer yet.
   Download shelp_${ARCH}.deb and shelp-model-g270-v2_all.deb from $BASE_URL
   and unpack them by hand (bin/shelp and share/shelp/models/shelp-g270-v2.gguf)."
-  _debs="shelp_${ARCH}.deb $(model_debs)"
-  mktmp
-  title "Download"
-  download "$REL_URL/SHA256SUMS" "$TMP/SHA256SUMS"
-  for _f in $_debs; do
-    download "$REL_URL/$_f" "$TMP/$_f"
-    verify "$TMP/$_f" "$TMP/SHA256SUMS"
-  done
+  get_debs local
   if [ "$DRY" = 1 ]; then
     say "${IND}would unpack with dpkg-deb -x into $PREFIX (bin/shelp, share/shelp/models, share/doc/shelp)"
     return 0
   fi
-  for _f in $_debs; do dpkg-deb -x "$TMP/$_f" "$TMP/root" || die "dpkg-deb -x failed for $_f"; done
+  for _f in $DEBS; do dpkg-deb -x "$TMP/$_f" "$TMP/root" || die "dpkg-deb -x failed for $_f"; done
   [ -f "$TMP/root/usr/bin/shelp" ] || die "usr/bin/shelp not found in shelp_${ARCH}.deb"
   mkdir -p "$PREFIX/bin" "$PREFIX/share/shelp/models"
   cp "$TMP/root/usr/bin/shelp" "$PREFIX/bin/shelp.new" && chmod 0755 "$PREFIX/bin/shelp.new"
   mv -f "$PREFIX/bin/shelp.new" "$PREFIX/bin/shelp"
-  cp "$TMP"/root/usr/share/shelp/models/*.gguf "$PREFIX/share/shelp/models/"
+  for _f in "$TMP"/root/usr/share/shelp/models/*.gguf; do
+    [ ! -f "$_f" ] || cp "$_f" "$PREFIX/share/shelp/models/"   # none when the model is up to date
+  done
   if [ -d "$TMP/root/usr/share/doc" ]; then
     mkdir -p "$PREFIX/share/doc"
     cp -R "$TMP"/root/usr/share/doc/* "$PREFIX/share/doc/" 2>/dev/null || true
@@ -490,13 +686,8 @@ fetch_model() {
   fi
   [ -f "$TMP/models-SHA256SUMS" ] || download "$MODELS_URL/SHA256SUMS" "$TMP/models-SHA256SUMS"
   mkdir -p "$_dir"
-  if [ -f "$_dir/$1" ] && (verify "$_dir/$1" "$TMP/models-SHA256SUMS") >/dev/null 2>&1; then
-    if [ "$UI" = 1 ]; then label_of "$1"; row "$GREEN$OK_MARK$RESET" "$LABEL" "" "already up to date"; fi
-    info "$1 already installed and up to date"
-    return 0
-  fi
-  download "$_url" "$TMP/$1"
-  verify "$TMP/$1" "$TMP/models-SHA256SUMS"
+  if up_to_date "$_dir/$1" "$TMP/models-SHA256SUMS"; then return 0; fi
+  download_model "$_url" "$TMP/$1" "$TMP/models-SHA256SUMS"
   mv -f "$TMP/$1" "$_dir/$1"
   info "installed $_dir/$1"
 }
@@ -602,7 +793,7 @@ if [ "$OS" = Linux ] && [ "$MODEL" = g270 ]; then
   fetch_model shelp-g270.gguf
 fi
 
-[ "$DRY" = 1 ] || say ""
+[ "$DRY" = 1 ] || { clear_kept; say ""; }
 if [ -n "$FINISH" ]; then
   say "$IND$YELLOW$WARN_MARK$RESET shelp is not installed yet$NOT_ASKED."
 elif [ "$DRY" = 0 ]; then

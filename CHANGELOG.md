@@ -5,6 +5,16 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-22 (preview)
+
+### Packaging
+- `install.sh` no longer downloads a model that is already installed and up to date, so an
+  upgrade is about 3 MB instead of 275 MB. The release's `SHA256SUMS` now also lists the model
+  files inside the packages, which is how the installer knows. A damaged model is replaced.
+- `install.sh` continues a model download that breaks off, in the same run or the next time you
+  run it, instead of starting from zero. Continued files are checked like any other. A
+  connection that receives nothing for 30 seconds is dropped and tried again.
+
 ## [0.2.1] - 2026-12-22 (preview)
 
 ### Packaging
