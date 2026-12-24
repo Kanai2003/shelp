@@ -27,10 +27,11 @@ described in `../models/`; packaging is in `../packaging/`.
 |---|---|
 | `src/main.rs` | clap CLI, answer card, exit codes |
 | `src/client.rs`, `src/daemon.rs`, `src/protocol.rs` | daemon autostart, JSON lines over a Unix socket, idle unload |
-| `src/engine.rs` | llama.cpp backend (greedy, 128 tokens max) |
+| `src/engine.rs` | llama.cpp backend (greedy, 200 tokens max) |
 | `src/prompt.rs` | prompt layout and answer parser; byte-identical with [`training/prompt_format.py`](../training/prompt_format.py) |
 | `src/models.rs` | known models and the model search path |
-| `src/guard.rs` | risky-pattern check that raises `safe` to `confirm` (port of `CONFIRM_MARKERS` in `../dataset/prepare.py`) |
+| `src/guard.rs` | risky-pattern check that raises `safe` to `confirm` (port of `CONFIRM_MARKERS` in `../dataset/prepare.py` and `../dataset/v2/lib/policy.py`, plus additions) |
+| `src/size.rs` | takes the file size for `find -size` from the request, not from the model |
 | `src/config.rs`, `src/detect.rs` | config file, OS and shell detection |
 | `src/hooks.rs`, `shell/` | `shelp init bash\|zsh` hooks |
 | `tests/cli.rs`, `tests/hooks_tmux.sh` | CLI integration tests, interactive hook test |

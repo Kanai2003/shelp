@@ -11,6 +11,7 @@ mod lookup_norm;
 mod models;
 mod prompt;
 mod protocol;
+mod size;
 
 use clap::{CommandFactory, Parser, Subcommand};
 use protocol::{Request, Response};
@@ -32,7 +33,10 @@ Common requests are answered from a built-in table of verified commands without
 loading the model (--no-lookup, or `lookup = false` in the config, always asks the model).
 
 Config: ~/.config/shelp/config.toml (model, idle_timeout, os, shell, lookup).
-Env: SHELP_MODEL, SHELP_IDLE_TIMEOUT, SHELP_MODEL_DIR, NO_COLOR.";
+Env: SHELP_MODEL, SHELP_IDLE_TIMEOUT, SHELP_MODEL_DIR, NO_COLOR.
+
+Answers come from an AI model and can be wrong. Read a command before you run it:
+https://github.com/Kanai2003/shelp/blob/main/DISCLAIMER.md";
 
 /// Turn a plain-English request into one shell command, using a small local model.
 #[derive(Parser, Debug)]
@@ -52,7 +56,7 @@ struct Cli {
     #[arg(long)]
     os: Option<String>,
     /// Target shell: bash or zsh (default: detected).
-    #[arg(long)]
+    #[arg(long, overrides_with = "shell")] // the shell hook passes one too; the last wins
     shell: Option<String>,
     /// Print the answer as JSON.
     #[arg(long, conflicts_with_all = ["raw", "hook"])]
@@ -86,12 +90,29 @@ enum Cmd {
     Models,
 }
 
+/// Longest request in bytes; the model has room for much less.
+const MAX_REQUEST: usize = 8 * 1024;
+pub const TOO_LONG: &str = "the request is too long; describe the task in a sentence or two";
+
 const SUBCOMMANDS: &[&str] = &["init", "daemon", "status", "stop", "models"];
 /// Marks a first request word that equals a subcommand name, so clap keeps it positional.
 const LITERAL: char = '\u{1}';
 
+/// Whether `arg` (followed by `next`) is one of shelp's own options after the request has begun.
+fn is_own_option(arg: &str, next: Option<&String>) -> bool {
+    match arg {
+        "--json" | "--raw" | "--hook" | "--no-lookup" | "--help" | "--version" => true,
+        "--os" | "--shell" | "--model" => next.is_some(),
+        "-m" => next.is_some_and(|n| models::lookup(n).is_some()), // not `git commit -m fix`
+        _ => ["--model=", "--os=", "--shell="]
+            .iter()
+            .any(|p| arg.starts_with(p)),
+    }
+}
+
 /// `shelp stop the nginx container` is a request, not `shelp stop`: when a subcommand
-/// name is followed by words it does not take, protect it from clap.
+/// name is followed by words it does not take, protect it from clap. The same goes for
+/// options in the request that are not shelp's: `shelp what does ls -l do`.
 fn protect_request_words(mut args: Vec<String>) -> Vec<String> {
     let mut i = 1;
     while i < args.len() {
@@ -106,8 +127,11 @@ fn protect_request_words(mut args: Vec<String>) -> Vec<String> {
         }
         break;
     }
-    if i >= args.len() || !SUBCOMMANDS.contains(&args[i].as_str()) {
+    if i >= args.len() {
         return args;
+    }
+    if !SUBCOMMANDS.contains(&args[i].as_str()) {
+        return protect_foreign_options(args, i + 1);
     }
     let rest = &args[i + 1..];
     let mut words = 0;
@@ -124,6 +148,24 @@ fn protect_request_words(mut args: Vec<String>) -> Vec<String> {
     let allowed = if args[i] == "init" { 1 } else { 0 };
     if words > allowed {
         args[i] = format!("{LITERAL}{}", args[i]);
+        return protect_foreign_options(args, i + 1);
+    }
+    args
+}
+
+fn protect_foreign_options(mut args: Vec<String>, from: usize) -> Vec<String> {
+    let mut i = from;
+    while i < args.len() && args[i] != "--" {
+        if args[i].starts_with('-') {
+            if is_own_option(&args[i], args.get(i + 1)) {
+                if matches!(args[i].as_str(), "--model" | "-m" | "--os" | "--shell") {
+                    i += 1;
+                }
+            } else {
+                args[i] = format!("{LITERAL}{}", args[i]);
+            }
+        }
+        i += 1;
     }
     args
 }
@@ -170,7 +212,9 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
 }
 
 fn resolve_idle_timeout(cfg: &config::Config) -> anyhow::Result<Duration> {
-    if let Ok(v) = std::env::var("SHELP_IDLE_TIMEOUT") {
+    if let Ok(v) = std::env::var("SHELP_IDLE_TIMEOUT")
+        && !v.trim().is_empty()
+    {
         let secs: u64 = v.trim().parse().map_err(|_| {
             anyhow::anyhow!("SHELP_IDLE_TIMEOUT must be a number of seconds, got {v:?}")
         })?;
@@ -221,6 +265,10 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    if request.len() > MAX_REQUEST {
+        anyhow::bail!("{TOO_LONG}");
+    }
+
     let cfg = config::load()?;
     let model = resolve_model(cli.model, &cfg)?;
     let os = match cli.os.or(cfg.os.clone()) {
@@ -261,7 +309,7 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
                 model: model.key.to_string(),
                 os: os.to_string(),
                 shell: shell.to_string(),
-                request,
+                request: request.clone(),
             };
             let mut r = client::send(&req, true, idle_timeout)?;
             if !r.ok {
@@ -280,18 +328,29 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
             r
         }
     };
+    // Before the guard and the checks, so that they see the command as it will be shown.
+    let size_warning = if resp.source == "model" {
+        size::correct(&request, os, &mut resp.command, &mut resp.explanation)
+    } else {
+        None
+    };
     guard::apply(&mut resp);
     let gives_command = !resp.command.is_empty() && resp.safety != "blocked";
     if resp.source == "model" && gives_command {
-        let report = check::check(
+        let mut report = check::check(
             &resp.command,
             &check::Options {
                 path: os == detect::os(),
                 shell: Some(shell),
             },
         );
+        report.warnings.extend(size_warning);
         resp.confidence = report.confidence().to_string();
         resp.warnings = report.warnings;
+        if let Some(alert) = guard::unasked_delete(&request, &resp.command) {
+            resp.alert = alert;
+            resp.confidence = "low".to_string();
+        }
     } else if resp.confidence.is_empty() {
         resp.confidence = "high".to_string();
     }
@@ -359,7 +418,11 @@ fn print_card(w: &mut dyn Write, r: &Response, color: bool) {
             r.explanation,
             note
         );
-        if r.confidence == "low" && r.safety != "blocked" {
+        // An alert says enough; without other warnings there is no second line.
+        if r.confidence == "low"
+            && r.safety != "blocked"
+            && (r.alert.is_empty() || !r.warnings.is_empty())
+        {
             let why = if r.warnings.is_empty() {
                 "please check the command".to_string()
             } else {
@@ -369,6 +432,14 @@ fn print_card(w: &mut dyn Write, r: &Response, color: bool) {
                 w,
                 "{}",
                 paint("2", &format!("\u{26a0} low confidence: {why}"))
+            );
+        }
+        // Last, so that it stands right above the prompt line with the command.
+        if !r.alert.is_empty() {
+            let _ = writeln!(
+                w,
+                "{}",
+                paint("1;31", &format!("\u{26a0} CAREFUL: {}", r.alert))
             );
         }
         Ok(())
@@ -485,6 +556,41 @@ mod tests {
     }
 
     #[test]
+    fn options_inside_the_request() {
+        let words = |c: &Cli| {
+            let w: Vec<&str> = c
+                .request
+                .iter()
+                .map(|w| w.trim_start_matches(LITERAL))
+                .collect();
+            w.join(" ")
+        };
+        let c = parse("what does ls -la do");
+        assert_eq!(c.request.len(), 5);
+        assert_eq!(words(&c), "what does ls -la do");
+        assert_eq!(
+            words(&parse("explain grep --color -h")),
+            "explain grep --color -h"
+        );
+        let c = parse("explain git commit -m fix --json");
+        assert!(c.json && c.model.is_none());
+        assert_eq!(words(&c), "explain git commit -m fix");
+        let c = parse("show disk usage -m s135 --no-lookup");
+        assert!(c.no_lookup && c.model.as_deref() == Some("s135"));
+        assert_eq!(words(&c), "show disk usage");
+        let c = parse("stop the web container -f");
+        assert_eq!(words(&c), "stop the web container -f");
+        // a typo in front of the request is still reported
+        assert!(Cli::try_parse_from(protect_request_words(v("--jsn list files"))).is_err());
+    }
+
+    #[test]
+    fn last_shell_wins() {
+        let c = parse("--hook --shell bash --shell zsh list files");
+        assert_eq!(c.shell.as_deref(), Some("zsh"));
+    }
+
+    #[test]
     fn flags_mixed_with_words() {
         let c = parse("--hook --shell bash kill the process on port 3000");
         assert!(c.hook);
@@ -530,6 +636,19 @@ mod tests {
         assert_eq!(
             String::from_utf8(out).unwrap(),
             "frob -x\nsafe · Frobs.\n\u{26a0} low confidence: `frob` not found on this system\n"
+        );
+        let del = Response {
+            command: "find . -delete".into(),
+            safety: "confirm".into(),
+            alert: "You asked to find something.".into(),
+            warnings: vec![],
+            ..r.clone()
+        };
+        let mut out = Vec::new();
+        print_card(&mut out, &del, false);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "find . -delete\nconfirm · Frobs. Review before running.\n\u{26a0} CAREFUL: You asked to find something.\n"
         );
         let mut out = Vec::new();
         print_card(&mut out, &r, true);

@@ -122,7 +122,8 @@ or newline silently makes the shipped models worse. If you change one, change th
 same pull request, re-run the Rust prompt tests, and expect to retrain the models.
 
 The same goes for the guard patterns: `app/src/guard.rs` ports `CONFIRM_MARKERS` from
-`dataset/prepare.py`; keep them in step.
+`dataset/prepare.py` and `dataset/v2/lib/policy.py`, and adds more of its own. A pattern added to one
+of those Python files must be added to the guard too.
 
 ## Large files never go in git
 

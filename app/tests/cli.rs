@@ -441,3 +441,33 @@ fn model_answer_has_source_and_confidence() {
         );
     }
 }
+
+#[test]
+fn request_too_long() {
+    let o = shelp("toolong", &["find", &"word ".repeat(4000)]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stderr(&o).contains("the request is too long"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn hook_with_another_shell() {
+    let (o, _) = shelp_lookup(
+        "hookshell",
+        &[
+            "--hook",
+            "--shell",
+            "bash",
+            "--shell",
+            "zsh",
+            "delete",
+            "notes.txt",
+        ],
+        &[],
+    );
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    assert_eq!(stdout(&o), "rm notes.txt\n");
+}

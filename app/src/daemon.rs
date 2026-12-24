@@ -242,6 +242,12 @@ impl Daemon {
                     );
                 }
                 let a = prompt::parse_answer(&g.text);
+                if g.cut && a.safety.is_empty() {
+                    // Half a command can do something else than the whole one.
+                    return Response::err(
+                        "the model did not finish its answer; try asking in other words",
+                    );
+                }
                 Response {
                     ok: true,
                     command: a.command,
@@ -255,7 +261,7 @@ impl Daemon {
                     ..Default::default()
                 }
             }
-            Err(e) => Response::err(format!("generation failed: {e:#}")),
+            Err(e) => Response::err(format!("{e:#}")),
         }
     }
 }

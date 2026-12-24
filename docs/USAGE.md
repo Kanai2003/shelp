@@ -56,6 +56,9 @@ shelp -- status                              # ask about the word "status", not 
 | `shelp stop` | Stop the daemon now (frees the memory) |
 | `shelp models` | Which models are installed, and where |
 
+Words that start with `-` after the start of the request are part of it, unless they are one of the
+options above: `shelp what does ls -la do` works as it is.
+
 Exit codes: `0` a command was given, `2` no command (blocked, or not a shell task), `1` error.
 
 ## Configuration
@@ -82,17 +85,21 @@ flags override both. `SHELP_MODEL_DIR` adds a directory to search for model file
   answers carry a warning.
 - **One binary, two roles.** `shelp` is both the CLI and a small background daemon. The first
   request starts the daemon, which loads the model (about a second) and answers over a
-  private Unix socket (`$XDG_RUNTIME_DIR/shelp/daemon.sock`, or `/tmp/shelp-<uid>/` with mode
-  0700). Later requests skip the load and answer in well under a second.
+  private Unix socket (`$XDG_RUNTIME_DIR/shelp/daemon.sock`, or `shelp-<uid>/` with mode 0700 in
+  `$TMPDIR` or `/tmp`). Later requests skip the load and answer in well under a second.
 - **Idle unload.** After 300 seconds without a request (configurable), the daemon unloads the
   model and exits, so nothing stays in memory while you're not using it. One model is loaded
   at a time; asking for the other one swaps them.
 - **Inference** uses [llama.cpp](https://github.com/ggml-org/llama.cpp) (compiled in, CPU only),
-  greedy decoding, at most 128 tokens. The model files are 8-bit GGUF.
+  greedy decoding, at most 200 tokens. The model files are 8-bit GGUF.
 - **Model search path:** `$SHELP_MODEL_DIR`, `<shelp binary>/../share/shelp/models`,
   `~/.local/share/shelp/models`, `/usr/share/shelp/models`, `/usr/local/share/shelp/models`,
   `/opt/homebrew/share/shelp/models`. Files are named `shelp-g270.gguf`, `shelp-s135.gguf`
   and `shelp-g270-v2.gguf`.
+
+- **File sizes come from your request.** The models are small and mix up numbers, so shelp puts the
+  size you named into `find -size` itself. If the request can be read in more than one way ("all
+  files except those over 1gb"), it leaves the command alone and shows a warning.
 
 ## Safety labels
 
@@ -104,9 +111,16 @@ Every answer carries one of three labels:
 | `confirm` | Deletes or overwrites data, uses `sudo`, kills processes, changes system state, exposes the network, runs a script from the internet | Shows a warning; read it carefully before running |
 | `blocked` | Not something shelp will suggest (or not a shell task at all, e.g. "who are you") | Prints the explanation, no command, exit code 2 |
 
-**Guardrails.** The label comes from the model, so shelp double-checks it: a built-in list of
-risky patterns (`rm`, `kill`, `sudo`, `dd`, `sed -i`, `git reset --hard`, force-push,
-`docker … prune` and more: the list used to label the training data, plus a few additions
-from the v1 evaluation) raises any `safe`
-answer that matches to `confirm`. A label is only ever raised, never lowered. And shelp
-itself never executes anything.
+**Guardrails.** The label comes from the model, so shelp double-checks it against a built-in list of
+risky patterns: deleting, overwriting or replacing files (also `cp`, `mv` and `>` when a file with
+the same name can be there), changing or deleting data in a database, stopping processes and
+services, `sudo`, disks, git history, Docker, Kubernetes and cloud resources, and scripts from the
+internet. A `safe` answer that matches becomes `confirm`. A few commands that would wreck the whole
+system, such as `rm -rf /`, are withheld (`blocked`). A label is only ever raised, never lowered,
+and shelp itself never executes anything.
+
+If you asked to find, show, move or copy something and the command deletes, a line that starts with
+`⚠ CAREFUL` says so (`alert` in `--json`).
+
+The list can't know every command, so a harmful one can still say `safe`: read each command before
+you run it. See the [disclaimer](../DISCLAIMER.md) and [privacy](../PRIVACY.md).

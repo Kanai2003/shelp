@@ -50,9 +50,15 @@ shelp() {
     ""|init|daemon|-h|--help|-V|--version|--json|--raw)
       command shelp "$@"; return ;;
     status|stop|models)
-      if [ $# -eq 1 ]; then command shelp "$@"; return; fi ;;
+      if [ $# -eq 1 ] || [ "$2" = -h ]; then command shelp "$@"; return; fi ;;
   esac
   local out rc
+  for out in "$@"; do   # these print something else than a command
+    case "$out" in
+      --) break ;;
+      --json|--raw|--help|--version) command shelp "$@"; return ;;
+    esac
+  done
   out=$(command shelp --hook --shell bash "$@")
   rc=$?
   [ -n "$out" ] || return $rc

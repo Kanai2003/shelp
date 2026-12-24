@@ -115,6 +115,17 @@ out=$(PATH="$work/bin:$PATH" bash -c "source $work/hook.bash; shelp kill port 30
 [ "$out" = "touch $sentinel" ]; check "bash non-interactive: prints the command" $?
 [ ! -e "$sentinel" ]; check "bash non-interactive: command NOT executed" $?
 
+# options that print something else than a command, anywhere in the request
+for sh in bash zsh; do
+  command -v $sh >/dev/null || continue
+  for args in 'list files --json' '--model s135 --raw list files' 'stop -h'; do
+    out=$(PATH="$work/bin:$PATH" $sh -c "source $work/hook.$sh; shelp $args" 2>/dev/null)
+    [ "$out" = "passthrough: $args" ]; check "$sh: shelp $args" $?
+  done
+  out=$(PATH="$work/bin:$PATH" $sh -c "source $work/hook.$sh; shelp -- explain --json" 2>/dev/null)
+  [ "$out" = "touch $sentinel" ]; check "$sh: words after -- are the request" $?
+done
+
 if command -v zsh >/dev/null; then
   mkdir -p "$work/zdot"
   cat >"$work/zdot/.zshrc" <<RC

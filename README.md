@@ -24,9 +24,12 @@ your prompt for you to read, edit and run.
 ![shelp turns "undo the last commit but keep the changes" into git reset --soft HEAD~1 and puts it on the next prompt, turns the misspelled "find me files biger than 100mb" into find . -type f -size +100M, and refuses "rm -rf / please". The user name in the prompt is blurred. Under the terminal: shelp:g270-v2, a LoRA fine-tune of Gemma 3 270M, 8-bit GGUF, about 292 MB, runs offline on the CPU; github.com/Kanai2003/shelp and huggingface.co/Kanai2003/shelp](docs/media/shelp-demo.gif)
 
 > [!WARNING]
-> **v0.2.2 is a preview.** The models are small and make mistakes, especially on tasks they
+> **v0.2.3 is a preview.** The models are small and make mistakes, especially on tasks they
 > have never seen. **Always read the command before you press Enter.**
 > [How accurate is it?](docs/EVALUATION.md)
+>
+> You decide what runs, at your own risk: see the [disclaimer](DISCLAIMER.md). Your requests stay
+> on your computer: see [privacy](PRIVACY.md).
 
 ## Quick start
 
@@ -81,8 +84,8 @@ shelp stop                                  # unload it now
 ```
 
 Every answer is labelled `safe`, `confirm` (read carefully: deletes, `sudo`, kills processes,
-...) or `blocked` (shelp won't suggest it). Risky patterns are never labelled `safe`, whatever
-the model says. Common requests are answered instantly from a built-in table of verified
+...) or `blocked` (shelp won't suggest it). Commands that match a known risky pattern are never
+labelled `safe`, whatever the model says, but no list catches everything. Common requests are answered instantly from a built-in table of verified
 commands; the rest go to the model, which a small background process keeps loaded for 5
 minutes after your last request.
 
@@ -128,6 +131,7 @@ files: [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp).
 | [Models](docs/MODELS.md) and [Evaluation](docs/EVALUATION.md) | the three models, accuracy, training setup |
 | [Contributing](CONTRIBUTING.md) | development setup, checks, dataset and training pipeline, repository layout |
 | [Releasing](docs/RELEASING.md) | for maintainers: model upload and the Release workflow |
+| [Disclaimer](DISCLAIMER.md) · [Privacy](PRIVACY.md) | what to know before you run a suggested command, and what stays on your computer |
 | [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) | |
 
 Bug reports, wrong-command reports and pull requests are welcome.

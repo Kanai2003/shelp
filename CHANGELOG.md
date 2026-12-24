@@ -5,6 +5,43 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-24 (preview)
+
+### Safety
+- Far more commands are labelled `confirm` when the model calls them `safe`: changing or deleting
+  data in a database, loading a dump into one, scripts from the internet in every form
+  (`bash -c "$(curl ...)"`), `xargs rm`, emptying or editing files in place, `chmod -R`,
+  `rsync --delete`, writing to `~/.ssh` or `/etc`, clearing the shell history, opening a port to
+  the network, cloud, Kubernetes and Terraform changes, and other spellings of commands that were
+  already on the list (`git -C dir reset --hard`, `sed -E -i`). `python3 -m http.server` without
+  `--bind 127.0.0.1` is `confirm` too, because it shares the folder with the whole network.
+- `cp`, `mv` and `>` are `confirm` when they can replace a file that has the same name (not with
+  `-i`, `-n` or `-b`, which ask, skip or keep a copy).
+- A red "CAREFUL" line when you asked to find, show, move or copy something and the command deletes.
+- Commands that only print what they would do (`rsync --delete --dry-run`) stay `safe`.
+- Commands that would wreck the whole system (`rm -rf /`, `rm -rf ~`, a fork bomb) are never shown.
+- New [DISCLAIMER.md](DISCLAIMER.md) and [PRIVACY.md](PRIVACY.md); the installer and `--help` point to the disclaimer.
+
+### Fixed
+- Answers no longer take a minute, or fail with "Resource temporarily unavailable", while other
+  programs keep the processor busy.
+- File sizes come from the request, not from the model's guess: "bigger than 1gb" gives
+  `find ... -size +1G`, where the model wrote `+100M`. Also for "smaller than", ranges ("between 10mb
+  and 1gb"), decimals (`+1.5G`, which find rejects, becomes `+1536M`) and a size the model left out.
+  Where the request can be read in more than one way, the command stays and gets a warning.
+- On Linux, "smaller than 2mb" also finds files between 1 and 2 MB: find rounds sizes up, so
+  `-size -2M` leaves them out and shelp now writes `-size -2048k`.
+- With the shell hook, `--json`, `--raw`, `--help` and `--shell` work anywhere in the line.
+- Requests that mention options work: `shelp what does ls -la do`.
+- shelp starts when `XDG_RUNTIME_DIR` is empty, missing or another user's folder (WSL, `su`, `sudo -E`).
+- Too long requests and answers that were cut off give a clear message. Half a command is never shown.
+- The hint for a missing model names a command that works. `SHELP_IDLE_TIMEOUT=""` counts as not set.
+
+### Packaging
+- `install.sh` names the right file again in "is not on your PATH. Add it:". In 0.2.2 the
+  printed command ended in `>> 0` instead of, for example, `>> ~/.zshrc`.
+- The documented uninstall commands also remove the model's license files from `~/.local/share/doc`.
+
 ## [0.2.2] - 2026-12-22 (preview)
 
 ### Packaging

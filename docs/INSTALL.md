@@ -1,6 +1,6 @@
 # Installing shelp
 
-shelp v0.2.2 is a **preview**. It runs on:
+shelp v0.2.3 is a **preview**. It runs on:
 
 - **Linux:** Ubuntu 22.04 or newer, Debian 12 or newer (and other distributions with glibc
   2.35 or newer), amd64 or arm64.
@@ -169,7 +169,7 @@ rm -f ~/.local/share/shelp/models/shelp-*.gguf   # models you copied in by hand
 # macOS, installed from the .pkg
 sudo /usr/local/share/shelp/uninstall.sh
 # installed into ~/.local by install.sh (macOS, or Linux without apt)
-rm -rf ~/.local/bin/shelp ~/.local/share/doc/shelp ~/.local/share/shelp
+rm -rf ~/.local/bin/shelp ~/.local/share/doc/shelp* ~/.local/share/shelp
 ```
 
 Then remove the `eval "$(shelp init …)"` line from your shell startup file, and optionally

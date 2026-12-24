@@ -1,4 +1,4 @@
-.TH SHELP 1 "2026" "shelp 0.1.0" "User Commands"
+.TH SHELP 1 "2026" "shelp" "User Commands"
 .SH NAME
 shelp \- turn a plain-English request into a shell command (preview)
 .SH SYNOPSIS
@@ -30,11 +30,9 @@ loaded; it exits by itself after an idle timeout (300 seconds by default).
 Model to use (default g270-v2; if it is not installed, any installed model).
 Models are provided by the
 .B shelp-model-g270-v2
-(default),
+(default) and
 .B shelp-model-s135
-and
-.B shelp-model-g270
-packages.
+packages; install.sh \-\-model g270 downloads the v1 model.
 .TP
 .BR \-\-os " debian|macos"
 Target operating system for the command (default: detected).
@@ -99,9 +97,13 @@ Extra directory searched first for model files.
 User configuration (honours $XDG_CONFIG_HOME): model, idle_timeout, os, shell.
 .TP
 .I /usr/share/shelp/models/
-System-wide model files (shelp-g270.gguf, shelp-s135.gguf).
+System-wide model files (shelp-g270-v2.gguf, shelp-s135.gguf).
 .SH EXIT STATUS
 0 when a command was suggested, 2 when no command was given (blocked or not a
 shell task), 1 on error.
+.SH CAUTION
+The commands are written by an AI model and can be wrong or harmful, whatever
+their label says. Read each one before you run it. shelp comes without any
+warranty: see DISCLAIMER.md and PRIVACY.md in the project repository.
 .SH SEE ALSO
 https://github.com/Kanai2003/shelp

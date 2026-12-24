@@ -134,8 +134,8 @@ pub fn default_model_in(dirs: &[PathBuf]) -> &'static ModelInfo {
 /// What to tell the user when a model file is missing.
 pub fn install_hint(model: &ModelInfo) -> String {
     format!(
-        "model {} is not installed.\n  Debian/Ubuntu: download {}_all.deb from the shelp release page and run\n    sudo apt install ./{}_all.deb\n  macOS (Homebrew): brew reinstall shelp\n  Or put {} in ~/.local/share/shelp/models/ (or set SHELP_MODEL_DIR).",
-        model.name, model.deb_package, model.deb_package, model.file
+        "model {} is not installed. To install it, run:\n    curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --model {}\n  Or put {} in ~/.local/share/shelp/models/ (or set SHELP_MODEL_DIR).",
+        model.name, model.key, model.file
     )
 }
 

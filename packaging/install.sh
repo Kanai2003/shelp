@@ -741,15 +741,15 @@ step() { STEP=$((STEP + 1)); say "$IND$STEP. $*"; }
 
 # ---------- main ----------
 
-# RC is only printed for the user, so the tilde stays literal.
+# PROFILE is only printed for the user, so the tilde stays literal.
 # shellcheck disable=SC2088
 case "$(basename "${SHELL:-sh}")" in
-  zsh) SH_NAME=zsh; RC="~/.zshrc" ;;
-  bash) SH_NAME=bash; RC="~/.bashrc" ;;
-  *) SH_NAME=""; RC="~/.profile" ;;
+  zsh) SH_NAME=zsh; PROFILE="~/.zshrc" ;;
+  bash) SH_NAME=bash; PROFILE="~/.bashrc" ;;
+  *) SH_NAME=""; PROFILE="~/.profile" ;;
 esac
 # shellcheck disable=SC2088
-if [ -z "$SH_NAME" ]; then if [ "$OS" = Darwin ]; then RC="~/.zshrc"; else RC="~/.bashrc"; fi; fi
+if [ -z "$SH_NAME" ]; then if [ "$OS" = Darwin ]; then PROFILE="~/.zshrc"; else PROFILE="~/.bashrc"; fi; fi
 
 FINISH=""      # set when the user still has to run the apt command
 NOT_ASKED=""   # why, when it was not the user's choice
@@ -810,7 +810,7 @@ if [ "$LOCAL_INSTALL" = 1 ]; then
   case ":$PATH:" in
     *":$PREFIX/bin:"*) ;;
     *) step "$PREFIX/bin is not on your PATH. Add it:"
-       command_line "echo 'export PATH=\"$PREFIX/bin:\$PATH\"' >> $RC" ;;
+       command_line "echo 'export PATH=\"$PREFIX/bin:\$PATH\"' >> $PROFILE" ;;
   esac
 fi
 if [ "$MODEL" != g270-v2 ]; then
@@ -828,4 +828,7 @@ esac
 aside "(puts suggested commands on your prompt line, never runs them)"
 step "Open a new terminal and try it:"
 command_line "shelp what is my ip address"
+say ""
+say "${IND}shelp's commands are written by AI and can be wrong: read each one before you run it."
+say "$IND${DIM}https://github.com/Kanai2003/shelp/blob/main/DISCLAIMER.md$RESET"
 [ "$UI" = 0 ] || say ""

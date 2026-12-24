@@ -224,6 +224,8 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   check "no apt: binary installed" [ -x "$T/h-noapt/.local/bin/shelp" ]
   check "no apt: model installed" cmp -s "$MOD/shelp-g270-v2.gguf" "$T/h-noapt/.local/share/shelp/models/shelp-g270-v2.gguf"
   check "no apt: PATH warning" has "$OUTF" "is not on your PATH"
+  check "no apt: PATH goes to the shell profile" has "$OUTF" "/.local/bin:\$PATH\"' >> ~/.bashrc"
+  check "no apt: says that the commands are AI-made" has "$OUTF" "DISCLAIMER.md"
   check "no apt: apt not run" [ ! -s "$S/log" ]
 else
   echo "skip - dpkg-deb not installed (no-apt path)"

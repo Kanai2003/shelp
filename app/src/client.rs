@@ -2,7 +2,7 @@
 use crate::daemon;
 use crate::protocol::{self, Request, Response};
 use anyhow::Context as _;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -41,7 +41,13 @@ fn exchange(stream: UnixStream, req: &Request) -> anyhow::Result<Response> {
     let mut reply = String::new();
     BufReader::new(&stream)
         .read_line(&mut reply)
-        .context("reading reply from shelp daemon")?;
+        .map_err(|e| match e.kind() {
+            ErrorKind::WouldBlock | ErrorKind::TimedOut => anyhow::anyhow!(
+                "no answer after {} seconds. The computer may be busy; try again in a moment.",
+                READ_TIMEOUT.as_secs()
+            ),
+            _ => anyhow::Error::new(e).context("reading reply from shelp daemon"),
+        })?;
     if reply.trim().is_empty() {
         anyhow::bail!("shelp daemon closed the connection without answering");
     }

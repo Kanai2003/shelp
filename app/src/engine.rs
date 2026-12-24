@@ -8,15 +8,18 @@ use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::LlamaModel;
 use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::sampling::LlamaSampler;
+use llama_cpp_2::token::LlamaToken;
 use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::OnceLock;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub struct Generation {
     pub text: String,
     pub prompt_tokens: usize,
     pub gen_ms: u64,
+    /// The answer ran into the token limit before its end.
+    pub cut: bool,
 }
 
 /// Inference backend. llama-cpp-2 today; a candle backend could implement this later.
@@ -54,6 +57,14 @@ fn backend() -> anyhow::Result<&'static LlamaBackend> {
         .map_err(|e| anyhow!("llama backend init failed: {e}"))
 }
 
+/// llama.cpp's threads wait for each other by spinning, thousands of times per answer. When other
+/// programs keep the cores busy, one waits for a turn while the rest burn theirs, and an answer
+/// takes a minute instead of a second. A token normally takes 10 to 50 ms; after two in a row
+/// slower than this, go on with half the threads (one thread never waits).
+const SLOW_TOKEN: Duration = Duration::from_millis(100);
+/// Try all threads again after this long.
+const SLOW_FOR: Duration = Duration::from_secs(60);
+
 fn n_threads() -> i32 {
     std::thread::available_parallelism()
         .map(|n| n.get().min(4))
@@ -66,6 +77,21 @@ pub struct LlamaEngine {
     ctx: LlamaContext<'static>,
     llama: Box<LlamaModel>,
     add_bos: bool,
+    threads: i32,
+    /// When `threads` was last lowered.
+    slowed: Option<Instant>,
+}
+
+fn new_context(model: &'static LlamaModel, threads: i32) -> anyhow::Result<LlamaContext<'static>> {
+    let cparams = LlamaContextParams::default()
+        .with_n_ctx(NonZeroU32::new(N_CTX))
+        .with_n_batch(N_CTX)
+        .with_n_ubatch(N_CTX)
+        .with_n_threads(threads)
+        .with_n_threads_batch(threads);
+    model
+        .new_context(backend()?, cparams)
+        .context("creating llama context")
 }
 
 impl LlamaEngine {
@@ -79,29 +105,46 @@ impl LlamaEngine {
                 .with_context(|| format!("loading {}", path.display()))?,
         );
         let threads = n_threads();
-        let cparams = LlamaContextParams::default()
-            .with_n_ctx(NonZeroU32::new(N_CTX))
-            .with_n_batch(N_CTX)
-            .with_n_ubatch(N_CTX)
-            .with_n_threads(threads)
-            .with_n_threads_batch(threads);
-        // SAFETY: the model lives in a Box whose heap address never changes; the context
-        // is declared before the box, so it is dropped first and never outlives the model.
-        let model_ref: &'static LlamaModel = unsafe { &*(llama.as_ref() as *const LlamaModel) };
-        let ctx = model_ref
-            .new_context(backend, cparams)
-            .context("creating llama context")?;
+        let ctx = new_context(Self::model_ref(&llama), threads)?;
         let add_bos = llama.vocab().should_add_bos();
         Ok(LlamaEngine {
             info,
             ctx,
             llama,
             add_bos,
+            threads,
+            slowed: None,
         })
     }
 
+    fn model_ref(llama: &LlamaModel) -> &'static LlamaModel {
+        // SAFETY: the model lives in a Box whose heap address never changes; the context
+        // is declared before the box, so it is dropped first and never outlives the model.
+        unsafe { &*(llama as *const LlamaModel) }
+    }
+
+    /// The thread count is fixed per context, so this starts an empty one.
+    fn set_threads(&mut self, threads: i32) -> anyhow::Result<()> {
+        self.ctx = new_context(Self::model_ref(&self.llama), threads)?;
+        self.threads = threads;
+        Ok(())
+    }
+
+    /// Feed `tokens` from position 0; returns the index of the last one's logits.
+    fn decode_all(&mut self, tokens: &[LlamaToken]) -> anyhow::Result<i32> {
+        self.ctx.clear_kv_cache();
+        let mut batch = LlamaBatch::new(tokens.len(), 1);
+        for (i, t) in tokens.iter().enumerate() {
+            batch.add(*t, i as i32, &[0], i == tokens.len() - 1)?;
+        }
+        self.ctx
+            .decode(&mut batch)
+            .map_err(|e| anyhow!("decode failed: {e}"))?;
+        Ok(batch.n_tokens() - 1)
+    }
+
     /// Prompt tokens exactly as they are fed to the model (BOS per GGUF, specials parsed).
-    pub fn tokenize(&self, prompt: &str) -> Vec<llama_cpp_2::token::LlamaToken> {
+    pub fn tokenize(&self, prompt: &str) -> Vec<LlamaToken> {
         let vocab = self.llama.vocab();
         let mut toks = Vec::with_capacity(128);
         if self.add_bos {
@@ -120,56 +163,68 @@ impl Engine for LlamaEngine {
 
     fn generate(&mut self, prompt: &str, max_tokens: usize) -> anyhow::Result<Generation> {
         let t0 = Instant::now();
-        let tokens = self.tokenize(prompt);
+        let mut tokens = self.tokenize(prompt);
         let n_prompt = tokens.len();
         if n_prompt == 0 {
             anyhow::bail!("empty prompt");
         }
         let n_ctx = self.ctx.n_ctx() as usize;
         if n_prompt >= n_ctx {
-            anyhow::bail!("prompt too long ({n_prompt} tokens, context {n_ctx})");
+            anyhow::bail!("{}", crate::TOO_LONG);
         }
         let max_tokens = max_tokens.min(n_ctx - n_prompt);
 
-        self.ctx.clear_kv_cache();
-        let mut batch = LlamaBatch::new(n_ctx, 1);
-        let last = n_prompt - 1;
-        for (i, t) in tokens.iter().enumerate() {
-            batch.add(*t, i as i32, &[0], i == last)?;
+        if self.slowed.is_some_and(|t| t.elapsed() > SLOW_FOR) {
+            self.slowed = None;
+            self.set_threads(n_threads())?;
         }
-        self.ctx
-            .decode(&mut batch)
-            .map_err(|e| anyhow!("decode failed: {e}"))?;
+        let mut logits_idx = self.decode_all(&tokens)?;
 
         let end_marker = self.info.chat_format.end_marker().as_bytes();
-        let vocab = self.llama.vocab();
+        let mut batch = LlamaBatch::new(1, 1);
+        let mut slow = 0;
         let mut sampler = LlamaSampler::greedy();
         let mut out: Vec<u8> = Vec::with_capacity(256);
-        let mut pos = n_prompt as i32;
-        let mut logits_idx = batch.n_tokens() - 1;
+        let mut cut = true;
         for _ in 0..max_tokens {
+            let vocab = self.llama.vocab();
             let tok = sampler.sample(&self.ctx, logits_idx);
             if vocab.is_eog(tok) {
+                cut = false;
                 break;
             }
             // Raw bytes; a multi-byte UTF-8 char may span tokens, so decode once at the end.
             vocab.token_to_piece_into(tok, &mut out, true, None);
             if let Some(i) = find(&out, end_marker) {
                 out.truncate(i);
+                cut = false;
                 break;
             }
+            tokens.push(tok);
+            let t = Instant::now();
             batch.clear();
-            batch.add(tok, pos, &[0], true)?;
-            pos += 1;
+            batch.add(tok, tokens.len() as i32 - 1, &[0], true)?;
             logits_idx = 0;
             self.ctx
                 .decode(&mut batch)
                 .map_err(|e| anyhow!("decode failed: {e}"))?;
+            slow = if t.elapsed() > SLOW_TOKEN {
+                slow + 1
+            } else {
+                0
+            };
+            if slow == 2 && self.threads > 1 {
+                slow = 0;
+                self.slowed = Some(Instant::now());
+                self.set_threads(self.threads / 2)?;
+                logits_idx = self.decode_all(&tokens)?;
+            }
         }
         Ok(Generation {
             text: String::from_utf8_lossy(&out).into_owned(),
             prompt_tokens: n_prompt,
             gen_ms: t0.elapsed().as_millis() as u64,
+            cut,
         })
     }
 }

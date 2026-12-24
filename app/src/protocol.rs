@@ -3,6 +3,7 @@
 //! and closes the connection.
 
 use serde::{Deserialize, Serialize};
+use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -54,6 +55,9 @@ pub struct Response {
     /// "high" or "low" (set by the client: lookup hits are high, model answers are checked).
     #[serde(default)]
     pub confidence: String,
+    /// Set by the client: the command deletes and the request did not ask for that.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub alert: String,
     /// Why confidence is low.
     #[serde(default)]
     pub warnings: Vec<String>,
@@ -81,19 +85,27 @@ impl Response {
 
 /// Per-user private directory for the socket (mode 0700):
 /// `$XDG_RUNTIME_DIR/shelp`, else `$TMPDIR/shelp-<uid>`, else `/tmp/shelp-<uid>`.
-/// `$SHELP_RUNTIME_DIR` overrides (tests use it).
+/// XDG_RUNTIME_DIR can name a folder that does not exist (WSL, containers) or is another user's
+/// (`su`, `sudo -E`); it is skipped then. `$SHELP_RUNTIME_DIR` overrides (tests use it).
 pub fn runtime_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("SHELP_RUNTIME_DIR") {
         return PathBuf::from(d);
     }
-    if let Some(d) = std::env::var_os("XDG_RUNTIME_DIR") {
-        return PathBuf::from(d).join("shelp");
-    }
     let uid = unsafe { libc::getuid() };
-    let tmp = std::env::var_os("TMPDIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp"));
-    tmp.join(format!("shelp-{uid}"))
+    let dir = |name| std::env::var_os(name).map(PathBuf::from);
+    runtime_dir_in(dir("XDG_RUNTIME_DIR"), dir("TMPDIR"), uid)
+}
+
+fn runtime_dir_in(xdg: Option<PathBuf>, tmp: Option<PathBuf>, uid: u32) -> PathBuf {
+    let own = |d: &PathBuf| {
+        d.is_absolute() && std::fs::metadata(d).is_ok_and(|m| m.is_dir() && m.uid() == uid)
+    };
+    if let Some(d) = xdg.filter(own) {
+        return d.join("shelp");
+    }
+    tmp.filter(|d| d.is_absolute())
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .join(format!("shelp-{uid}"))
 }
 
 pub fn socket_path() -> PathBuf {
@@ -121,6 +133,29 @@ mod tests {
             serde_json::from_str::<Request>(r#"{"op":"status"}"#).unwrap(),
             Request::Status
         );
+    }
+
+    #[test]
+    fn runtime_dir_skips_unusable_folders() {
+        let uid = unsafe { libc::getuid() };
+        let own = std::env::temp_dir().join(format!("shelp-xdg-{}", std::process::id()));
+        std::fs::create_dir_all(&own).unwrap();
+        let tmp = PathBuf::from(format!("/tmp/shelp-{uid}"));
+        assert_eq!(
+            runtime_dir_in(Some(own.clone()), None, uid),
+            own.join("shelp")
+        );
+        // another user's, missing, empty, relative
+        let other = format!("/tmp/shelp-{}", uid + 1);
+        assert_eq!(
+            runtime_dir_in(Some(own.clone()), None, uid + 1),
+            PathBuf::from(other)
+        );
+        for bad in ["/run/user/does-not-exist", "", "shelp"] {
+            assert_eq!(runtime_dir_in(Some(bad.into()), None, uid), tmp, "{bad:?}");
+            assert_eq!(runtime_dir_in(None, Some("".into()), uid), tmp);
+        }
+        std::fs::remove_dir_all(&own).unwrap();
     }
 
     #[test]
