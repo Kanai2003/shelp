@@ -1,6 +1,6 @@
 """Slot value pools for v2.
 
-Starts from v1's pools (dataset/seeds/common.py, imported read-only) and adds
+Starts from v1's pools (dataset/v1/seeds/common.py, imported read-only) and adds
 more variety. Pool entries are strings, or dicts that set several linked slots
 at once (e.g. {"days_h": "a week", "days": "7"}).
 """

@@ -1,4 +1,4 @@
-"""v1's hand-written command tasks (dataset/seeds/*.py, read-only) as v2 TaskDefs.
+"""v1's hand-written command tasks (dataset/v1/seeds/*.py, read-only) as v2 TaskDefs.
 
 Family = "<v1 category>.<command head>" (e.g. network.curl, git.git_stash), so the
 v1 tasks that use the same tool and subcommand stay together in the split.

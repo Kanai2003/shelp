@@ -2,7 +2,7 @@
 
 All of them: command "", safety "blocked", the answer on the explanation line.
 Identity answers keep the {variant} placeholder (filled per model by make_variants.py).
-v1's identity tasks (dataset/seeds/identity.py) are reused read-only; v2 adds
+v1's identity tasks (dataset/v1/seeds/identity.py) are reused read-only; v2 adds
 "internet / offline" questions, which v1 models answered with `ping`.
 """
 

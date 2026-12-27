@@ -6,6 +6,7 @@ from pathlib import Path
 
 V2 = Path(__file__).resolve().parent.parent          # dataset/v2
 DATASET = V2.parent                                  # dataset/
+V1 = DATASET / "v1"                                  # dataset/v1
 ROOT = DATASET.parent                                # repository root
 TRAINING = ROOT / "training"
 CACHE = V2 / ".cache"                                # downloads, docker results (gitignored)
@@ -24,12 +25,12 @@ for p in (str(TRAINING),):
 
 @contextlib.contextmanager
 def v1_imports():
-    """Temporarily put dataset/ on sys.path to import v1 modules read-only."""
-    added = str(DATASET) not in sys.path
+    """Temporarily put dataset/v1/ on sys.path to import v1 modules read-only."""
+    added = str(V1) not in sys.path
     if added:
-        sys.path.insert(0, str(DATASET))
+        sys.path.insert(0, str(V1))
     try:
         yield
     finally:
         if added:
-            sys.path.remove(str(DATASET))
+            sys.path.remove(str(V1))

@@ -5,8 +5,8 @@ are never committed: they are large, they can be rebuilt, and GitHub rejects fil
 
 | What | Kept in git? | Where it lives | How to get it |
 |---|---|---|---|
-| Dataset seeds, build/validate/split scripts | yes | `dataset/` | (in the repo) |
-| Generated dataset (`dataset/data/`, `*.jsonl`, splits, the Kaggle zip) | **no** | your Kaggle dataset `<you>/shelp-data` | rebuild, or `fetch_from_kaggle.sh data` |
+| Dataset seeds, build/validate/split scripts | yes | `dataset/v1/`, `dataset/v2/`, `dataset/v3/` | (in the repo) |
+| Generated datasets (`dataset/v1/data/`, `dataset/v2/data/`, `dataset/v2/shelp-dataset-v2/`, `dataset/v3/data/`, `*.jsonl`, splits, the Kaggle zip) | **no** | your Kaggle dataset `<you>/shelp-data` | rebuild, or `fetch_from_kaggle.sh data` |
 | Training notebooks and guides | yes | `training/` | (in the repo) |
 | Trained models (GGUF, HF weights, LoRA) | **no** | Kaggle notebook outputs; GitHub Release assets | `fetch_from_kaggle.sh model`, or the release page |
 | `.deb` / `.pkg` packages | **no** | GitHub Releases | the release page |
@@ -16,14 +16,19 @@ The ignore rules are in [`.gitignore`](../.gitignore) ("Generated datasets", "Mo
 
 ## Rebuild the dataset locally (no download needed)
 
+v1:
+
 ```bash
-cd dataset && python3 build.py && python3 prepare.py && python3 make_variants.py
-python3 check_ready.py                 # verifies against dataset/DATASET_MANIFEST.json
-python3 ../training/scripts/pack_dataset.py   # -> training/upload/shelp-data.zip (for Kaggle)
+cd dataset/v1 && python3 build.py && python3 prepare.py && python3 make_variants.py
+python3 check_ready.py                 # verifies against dataset/v1/DATASET_MANIFEST.json
+python3 ../../training/scripts/pack_dataset.py   # -> training/upload/shelp-data.zip (for Kaggle)
 ```
 
 The build is deterministic: `DATASET_MANIFEST.json` (committed) pins the SHA-256 of every
 output, so a rebuild either matches exactly or `check_ready.py` says what differs.
+
+v2 and v3 have one command each: `python3 dataset/v2/make.py` ([README](../dataset/v2/README.md)) and
+`python3 dataset/v3/make.py` ([README](../dataset/v3/README.md)).
 
 ## Fetch from Kaggle instead
 
@@ -39,7 +44,7 @@ chmod 600 ~/.kaggle/kaggle.json
 Then:
 
 ```bash
-# the packed dataset you uploaded for training (guide 02) -> dataset/data/kaggle/shelp-data/
+# the packed dataset you uploaded for training (guide 02) -> dataset/v1/data/kaggle/shelp-data/
 training/scripts/fetch_from_kaggle.sh data --dataset <kaggle-user>/shelp-data
 
 # the outputs of a finished training run (GGUF, eval JSON, loss log) -> models/shelp-g270/kaggle/

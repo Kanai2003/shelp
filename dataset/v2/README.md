@@ -36,7 +36,7 @@ Everything is seeded and deterministic. Needs Python 3.10+, bash, curl; Docker o
 | Source | Files | Notes |
 |---|---|---|
 | curated v2 | `curated/files.py text.py system.py net.py dev.py` | age (`+N` = older than, `-N` = within), size, names, perms, links, du/df, copy/move, grep/sed/awk/sort/uniq/wc/head/tail/cut/jq, processes & ports, system info, updates, packages, services (systemctl vs brew services/launchctl), journal/log, ufw, disks, cron, env vars, checksums, dates, clipboard (pbcopy vs xclip), open vs xdg-open, macOS (defaults, mdfind, caffeinate, diskutil, pmset), Linux (journalctl, ufw, lsblk), networking, archives, git (wide), docker/compose, node, python, rust, go, make |
-| v1 seeds | `dataset/seeds/*.py` (read-only, via `curated/v1_seeds.py`) | merged into the curated task when the command is the same |
+| v1 seeds | `dataset/v1/seeds/*.py` (read-only, via `curated/v1_seeds.py`) | merged into the curated task when the command is the same |
 | identity / refusals | `curated/nonshell.py` (+ v1 `seeds/identity.py`) | command `""`, safety `blocked`; adds "internet / offline / version" identity questions and refusal families (off-topic chat, vague, whole-system wrecks, malicious) |
 | tldr-pages | `lib/tldr.py`, `lib/tldr_lists.py` | CC BY 4.0, see [ATTRIBUTION.md](ATTRIBUTION.md). Debian = linux page else common page; macOS = osx page else common page; only allow-listed tools |
 

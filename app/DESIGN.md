@@ -14,7 +14,7 @@ Rust only on users' machines. One binary `shelp`; it is both the CLI and the dae
 | main.rs | cli | clap CLI, prints the answer card, exit codes |
 | detect.rs | cli | os: "macos" on macOS, "debian" on any Linux (the only two the models know); shell: "zsh" or "bash" |
 | config.rs | cli | ~/.config/shelp/config.toml ($XDG_CONFIG_HOME): model, idle_timeout, os, shell |
-| guard.rs | cli | port of the CONFIRM_MARKERS in dataset/prepare.py and dataset/v2/lib/policy.py, plus databases and cloud tools: raise "safe" to "confirm" when a risky pattern matches; withhold system wrecks (HARD_BLOCK_MARKERS); alert when the command deletes and the request did not ask for it |
+| guard.rs | cli | port of the CONFIRM_MARKERS in dataset/v1/prepare.py and dataset/v2/lib/policy.py, plus databases and cloud tools: raise "safe" to "confirm" when a risky pattern matches; withhold system wrecks (HARD_BLOCK_MARKERS); alert when the command deletes and the request did not ask for it |
 | hooks.rs + shell/shelp.bash, shell/shelp.zsh | cli | `shelp init bash|zsh` prints the hook (include_str!) |
 | lookup.rs + lookup_norm.rs | lookup | verified lookup table matched client-side BEFORE the model (no daemon, no model file needed on a hit) |
 | check.rs | lookup | confidence check of model answers: program on PATH, `bash/zsh -n`, flag/subcommand allowlists |

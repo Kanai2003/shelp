@@ -8,12 +8,12 @@ still keep **one** shared dataset. A small last step makes a per-model copy.
 |---|---|---|
 | Base model | SmolLM2-135M-Instruct | Gemma 3 270M (instruct) |
 | Chat layout | ChatML: system, user, assistant turns | Gemma: no system role, so the system prompt goes at the top of the user turn |
-| Training data | `dataset/data/variants/shelp-s135/` | `dataset/data/variants/shelp-g270/` |
+| Training data | `dataset/v1/data/variants/shelp-s135/` | `dataset/v1/data/variants/shelp-g270/` |
 | Model folder (repo root) | `models/shelp-s135/` | `models/shelp-g270/` |
 | GGUF file (= release asset) | `models/shelp-s135/shelp-s135.gguf` | `models/shelp-g270/shelp-g270.gguf` |
 | Ollama tag | `shelp:s135` | `shelp:g270` |
 
-The names are defined once, in `dataset/variants.py`. The model folders live at the
+The names are defined once, in `dataset/v1/variants.py`. The model folders live at the
 repository root (`models/`, next to `dataset/`), not inside `dataset/`. The file-system form swaps `:`
 for `-`, because `:` is not allowed in Windows paths and breaks some tools
 (`scp`, Docker volume flags). It is otherwise the same name.
@@ -27,7 +27,7 @@ flowchart LR
     F --> M[make_variants.py]
     M --> A["data/variants/shelp-s135/<br/>I'm shelp:s135… · ChatML"]
     M --> G["data/variants/shelp-g270/<br/>I'm shelp:g270… · Gemma layout"]
-    M --> MF["../models/&lt;slug&gt;/Modelfile<br/>Modelfile.mac"]
+    M --> MF["../../models/&lt;slug&gt;/Modelfile<br/>Modelfile.mac"]
 ```
 
 - The placeholder is `{variant}`, defined as `VARIANT` in `training/prompt_format.py`.
@@ -78,7 +78,7 @@ training/scripts/install_in_ollama.sh s135 ~/Downloads/shelp-s135.gguf --eval
 # which, by hand, is:
 cp ~/Downloads/shelp-s135.gguf models/shelp-s135/shelp-s135.gguf
 (cd models/shelp-s135 && ollama create shelp:s135 -f Modelfile)
-python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl
+python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl
 ```
 
 In `models/`, git tracks only the Modelfiles, the model cards (`README.md`) and

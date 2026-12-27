@@ -248,8 +248,8 @@ Reproduce (with `shelp:g270` installed from the fixed file, i.e. the released `s
 ```bash
 # from the repository root (the runs were made before the reorganisation, from dataset/,
 # with the scorer then at dataset/eval_ollama.py; same code, same results)
-python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl  --run-name v1/s135-test
-python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/data/variants/shelp-g270/rows/test.jsonl  --run-name v1/g270-test
-python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/data/variants/shelp-s135/rows/valid.jsonl --run-name v1/s135-valid
-python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/data/variants/shelp-g270/rows/valid.jsonl --run-name v1/g270-valid
+python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl  --run-name v1/s135-test
+python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/v1/data/variants/shelp-g270/rows/test.jsonl  --run-name v1/g270-test
+python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/v1/data/variants/shelp-s135/rows/valid.jsonl --run-name v1/s135-valid
+python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/v1/data/variants/shelp-g270/rows/valid.jsonl --run-name v1/g270-valid
 ```

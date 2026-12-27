@@ -3,12 +3,12 @@
 
     python3 dataset/v2/make_variants.py [--variant s135|g270|all]
 
-Exactly like v1's dataset/make_variants.py (same conversion code path):
+Exactly like v1's dataset/v1/make_variants.py (same conversion code path):
   * {variant} in identity answers -> the model's name (shelp:s135 / shelp:g270)
   * chatml (SmolLM2): system, user, assistant turns as in data/final
     gemma (Gemma 3): no system role, the system prompt sits on top of the user
     turn followed by a blank line
-Model names, base models and chat formats come from v1's dataset/variants.py.
+Model names, base models and chat formats come from v1's dataset/v1/variants.py.
 Unlike v1 it does NOT write models/<slug>/Modelfile (those are unchanged by v2).
 
 Output per variant:

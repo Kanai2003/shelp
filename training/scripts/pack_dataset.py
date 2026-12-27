@@ -12,8 +12,8 @@ The zip holds everything the notebooks need and nothing else:
     variants/shelp-s135/  train.jsonl valid.jsonl test.jsonl rows/ manifest.json
     variants/shelp-g270/  (same)
 
-Before packing it checks that dataset/data/variants/ was made from the current
-dataset/data/final (otherwise you would train on stale data), and the notebooks check
+Before packing it checks that dataset/v1/data/variants/ was made from the current
+dataset/v1/data/final (otherwise you would train on stale data), and the notebooks check
 every file against the manifest after upload.
 """
 
@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATASET = ROOT / "dataset"
+DATASET = ROOT / "dataset" / "v1"
 OUT = ROOT / "training" / "upload" / "shelp-data.zip"
 sys.path.insert(0, str(DATASET))
 from variants import VARIANTS  # noqa: E402
@@ -45,19 +45,19 @@ def git(*args):
 def main():
     final = DATASET / "data" / "final"
     if not (final / "train.jsonl").exists():
-        sys.exit("dataset/data/final is missing. In dataset/: python3 build.py && python3 validate.py && "
+        sys.exit("dataset/v1/data/final is missing. In dataset/v1/: python3 build.py && python3 validate.py && "
                  "python3 prepare.py && python3 make_variants.py")
     files = {"prompt_format.py": ROOT / "training" / "prompt_format.py",
              "eval_ollama.py": ROOT / "eval" / "eval_ollama.py"}
     for v in VARIANTS.values():
         vman_path = v.data_dir / "manifest.json"
         if not vman_path.exists():
-            sys.exit(f"{v.data_dir} is missing: run python3 make_variants.py in dataset/")
+            sys.exit(f"{v.data_dir} is missing: run python3 make_variants.py in dataset/v1/")
         vman = json.loads(vman_path.read_text())
         for s in SPLITS:
             info = vman["splits"][s]
             if info["source_sha256"] != sha256(final / f"{s}.jsonl") or info["sha256"] != sha256(v.data_dir / f"{s}.jsonl"):
-                sys.exit(f"{v.name}: data/variants is older than data/final. Run python3 make_variants.py in dataset/")
+                sys.exit(f"{v.name}: data/variants is older than data/final. Run python3 make_variants.py in dataset/v1/")
         base = f"variants/{v.slug}"
         files[f"{base}/manifest.json"] = vman_path
         for s in SPLITS:
@@ -66,7 +66,7 @@ def main():
             files[f"{base}/rows/{s}.jsonl"] = v.data_dir / "rows" / f"{s}.jsonl"
 
     # everything that decides the zip's content: the data pipeline, the prompt layout, the scorer
-    dirty = bool(git("status", "--porcelain", "--", "dataset", "training/prompt_format.py", "eval/eval_ollama.py"))
+    dirty = bool(git("status", "--porcelain", "--", "dataset/v1", "training/prompt_format.py", "eval/eval_ollama.py"))
     manifest = {
         "what": "shelp training data, one folder per model (see training/README.md)",
         "git_commit": (git("rev-parse", "--short", "HEAD") or "unknown") + ("-dirty" if dirty else ""),
@@ -82,7 +82,7 @@ def main():
     print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1e6:.1f} MB, {len(files) + 1} files, "
           f"dataset commit {manifest['git_commit']})")
     if dirty:
-        print("note: dataset/, training/prompt_format.py or eval/eval_ollama.py has uncommitted changes; "
+        print("note: dataset/v1/, training/prompt_format.py or eval/eval_ollama.py has uncommitted changes; "
               "the commit id above is marked -dirty")
 
 

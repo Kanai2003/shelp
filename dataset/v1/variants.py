@@ -8,7 +8,7 @@ by hand:
     slug       shelp-s135                      the same name for file systems
                                                (":" is not allowed in Windows
                                                paths and confuses some tools)
-    data       dataset/data/variants/shelp-s135/   per-model training data
+    data       dataset/v1/data/variants/shelp-s135/   per-model training data
     model dir  models/shelp-s135/                  Modelfiles + model card (repo root)
     GGUF       models/shelp-s135/shelp-s135.gguf   also the release asset name
 
@@ -19,8 +19,8 @@ make_variants.py.
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent   # dataset/
-ROOT = HERE.parent                        # repository root
+HERE = Path(__file__).resolve().parent   # dataset/v1/
+ROOT = HERE.parent.parent                 # repository root
 
 
 @dataclass(frozen=True)

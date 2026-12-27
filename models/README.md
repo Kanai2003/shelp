@@ -51,7 +51,7 @@ models/
 ├── download.sh              fetch + verify release files
 ├── shelp-g270/
 │   ├── README.md            model card (prompt format, eval, license)
-│   ├── Modelfile            ⚙ written by dataset/make_variants.py (committed)
+│   ├── Modelfile            ⚙ written by dataset/v1/make_variants.py (committed)
 │   ├── Modelfile.mac        ⚙ same, macOS/zsh
 │   └── shelp-g270.gguf      the model (not in git)
 └── shelp-s135/              same layout

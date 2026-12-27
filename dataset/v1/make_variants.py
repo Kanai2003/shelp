@@ -24,7 +24,7 @@ Output for each variant (names come from variants.py):
     data/variants/<slug>/train.jsonl valid.jsonl test.jsonl   trainer input
     data/variants/<slug>/rows/valid.jsonl test.jsonl          for eval/eval_ollama.py --eval-file
     data/variants/<slug>/manifest.json                        names, sizes, SHA-256
-    ../models/<slug>/Modelfile, Modelfile.mac                 for ollama create (committed)
+    ../../models/<slug>/Modelfile, Modelfile.mac                 for ollama create (committed)
 
 Usage:
     python3 make_variants.py                       # every variant
@@ -39,7 +39,7 @@ import sys
 from pathlib import Path
 
 # prompt_format.py (the training prompt layout, shared with the app) lives in training/.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "training"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "training"))
 from prompt_format import SYSTEM_PROMPT, VARIANT, fill_variant, user_message
 from variants import HERE, ROOT, VARIANTS
 
@@ -201,7 +201,7 @@ def main():
         sizes = ", ".join(f"{s} {m['splits'][s]['rows']}" for s in SPLITS)
         print(f"{v.name:<12} {v.chat_format:<7} {sizes}; {m['answers_with_name']} answers name the model"
               + (f"; tokenizer {m['tokenizer_check']}" if "tokenizer_check" in m else ""))
-        print(f"{'':<12} -> dataset/{v.data_dir.relative_to(HERE)}/  and  {(v.model_dir / 'Modelfile').relative_to(ROOT)}")
+        print(f"{'':<12} -> dataset/v1/{v.data_dir.relative_to(HERE)}/  and  {(v.model_dir / 'Modelfile').relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

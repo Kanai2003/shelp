@@ -73,7 +73,7 @@ Notes:
 |---|---|---|---|
 | Base model | Gemma 3 270M (instruct) | SmolLM2-135M-Instruct | Gemma 3 270M (instruct) |
 | Method | full fine-tune | full fine-tune | **LoRA** (r 32, alpha 64, dropout 0.05, attention + MLP projections) |
-| Data | v1 dataset ([dataset/](../dataset/README.md)) | v1 dataset | shelp-dataset-v2, 223k training rows ([guide](../training/guides/09-v2-dataset-kaggle.md)) |
+| Data | v1 dataset ([dataset/v1/](../dataset/v1/README.md)) | v1 dataset | shelp-dataset-v2, 223k training rows ([guide](../training/guides/09-v2-dataset-kaggle.md)) |
 | Epochs | up to 3 (best checkpoint by validation) | up to 3 (best checkpoint by validation) | **1** (about 3,500 steps, effective batch 64, LR 2e-4, max length 256) |
 | Precision | fp32 | fp16 mixed | fp32 |
 | Hardware | Kaggle GPU | Kaggle GPU | **Kaggle T4 x2** |

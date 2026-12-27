@@ -27,7 +27,7 @@ the GGUFs.
 
 ```mermaid
 flowchart TD
-    subgraph LAPTOP1["Laptop: data (dataset/)"]
+    subgraph LAPTOP1["Laptop: data (dataset/v1/)"]
         S["seeds/*.py<br/>hand-written tasks"] --> B["build.py<br/>expand phrasings × slots"]
         B --> V["validate.py<br/>row checks"]
         V --> P["prepare.py<br/>fix · dedupe · split · balance"]
@@ -71,26 +71,30 @@ SHELP/
 ├── app/                          THE RUST APP: the `shelp` binary (CLI + daemon, llama.cpp inside).
 │                                 Contract between modules: app/DESIGN.md. src/prompt.rs is a
 │                                 byte-exact copy of training/prompt_format.py; src/guard.rs ports
-│                                 CONFIRM_MARKERS from dataset/prepare.py
+│                                 CONFIRM_MARKERS from dataset/v1/prepare.py
 ├── packaging/                    .deb builders (deb/), Homebrew tap (homebrew-tap/), macOS tarball
 │                                 (macos/), install.sh, stage-models.sh, third-party licenses
 ├── .github/                      CI (ci.yml) and the release workflow (release.yml), issue templates
-├── dataset/                      THE DATA PIPELINE (details: dataset/README.md, dataset/docs/)
-│   ├── seeds/                    ✎ the only place you edit training data
-│   │   ├── common.py             Task shape, T()/R() helpers, slot pools
-│   │   ├── files.py … media_disk.py   general system tasks (10 files)
-│   │   ├── devservers.py, devtools.py developer tasks
-│   │   └── identity.py           questions about shelp itself
-│   ├── build.py                  seeds → data/train.jsonl, data/eval.jsonl
-│   ├── validate.py               checks every row; must print OK
-│   ├── prepare.py                → data/final/{train,valid,test}.jsonl (+ DATASET_MANIFEST.json)
-│   ├── make_variants.py          → data/variants/<slug>/ + ../models/<slug>/Modelfile{,.mac}
-│   ├── variants.py               ✎ the model names and every path derived from them
-│   ├── check_ready.py            final go/no-go before training
-│   ├── export.py                 optional other formats
-│   ├── DATASET_MANIFEST.json     committed fingerprints of data/final
-│   ├── docs/00–10                how the data pipeline works, with diagrams
-│   ├── data/                     ⚙ generated, not in git
+├── dataset/                      THE DATA PIPELINES, one folder per version (details: dataset/README.md)
+│   ├── v1/                       data of shelp:s135 and shelp:g270 (dataset/v1/README.md, dataset/v1/docs/)
+│   │   ├── seeds/                    ✎ the only place you edit training data
+│   │   │   ├── common.py             Task shape, T()/R() helpers, slot pools
+│   │   │   ├── files.py … media_disk.py   general system tasks (10 files)
+│   │   │   ├── devservers.py, devtools.py developer tasks
+│   │   │   └── identity.py           questions about shelp itself
+│   │   ├── build.py                  seeds → data/train.jsonl, data/eval.jsonl
+│   │   ├── validate.py               checks every row; must print OK
+│   │   ├── prepare.py                → data/final/{train,valid,test}.jsonl (+ DATASET_MANIFEST.json)
+│   │   ├── make_variants.py          → data/variants/<slug>/ + ../../models/<slug>/Modelfile{,.mac}
+│   │   ├── variants.py               ✎ the model names and every path derived from them
+│   │   ├── check_ready.py            final go/no-go before training
+│   │   ├── export.py                 optional other formats
+│   │   ├── DATASET_MANIFEST.json     committed fingerprints of data/final
+│   │   ├── docs/00–10                how the data pipeline works, with diagrams
+│   │   └── data/                     ⚙ generated, not in git
+│   ├── v2/                       curated + tldr-pages, Debian and macOS (dataset/v2/README.md)
+│   │   └── shelp-dataset-v2/     ⚙ the 223k-row bundle that trained g270-v2, not in git (guide 09)
+│   ├── v3/                       six systems: Debian, Arch, Fedora, openSUSE, Alpine, macOS (dataset/v3/README.md)
 │   └── models → ../models        compatibility symlink (not in git); safe to delete later
 ├── training/                     TRAINING KIT (details: training/README.md, training/guides/)
 │   ├── prompt_format.py          ✎ system prompt + answer format, shared by dataset/, eval/,
@@ -126,12 +130,12 @@ work from any folder. The training zip ships a copy next to `eval_ollama.py`.
 
 **Golden rules**
 
-1. Edit data **only** in `dataset/seeds/`. Never hand-edit anything in `data/`.
+1. Edit data **only** in `dataset/v1/seeds/`. Never hand-edit anything in `data/`.
 2. After any seed change, run the full rebuild chain (section 4). Every step refuses stale
    inputs, so a skipped step is caught.
 3. Edit notebooks **only** through `training/scripts/make_notebooks.py`, so both models
    stay identical apart from their settings.
-4. Model names live in one place: `dataset/variants.py`.
+4. Model names live in one place: `dataset/v1/variants.py`.
 5. The prompt layout lives in one place, `training/prompt_format.py`, plus its Rust copy
    `app/src/prompt.rs`. Change both together (and retrain), or neither.
 6. Commit seeds, scripts, docs, the manifest, Modelfiles, model cards and eval summaries.
@@ -147,7 +151,7 @@ rows, filling `{{slots}}` from value pools, so one task becomes dozens of rows.
 
 ### 3.1 Change an existing task
 
-1. Find it: `grep -rn '"local_ip"' dataset/seeds/` (task ids look like `network.local_ip`).
+1. Find it: `grep -rn '"local_ip"' dataset/v1/seeds/` (task ids look like `network.local_ip`).
 2. Edit phrasings, commands, explanation or safety in place.
 3. Run the rebuild chain (section 4).
 
@@ -219,11 +223,11 @@ dict entry, e.g. `{"size_h": "100MB", "size": "100M"}`.
 ## 4. Rebuild: build → validate → prepare → variants → check
 
 ```bash
-cd dataset
+cd dataset/v1
 python3 build.py         # seeds → data/train.jsonl, data/eval.jsonl, data/stats.json
 python3 validate.py      # must end with "OK"
 python3 prepare.py       # → data/final/ (train/valid/test, balanced) + DATASET_MANIFEST.json
-python3 make_variants.py # → data/variants/shelp-s135/, shelp-g270/ + ../models/*/Modelfile{,.mac}
+python3 make_variants.py # → data/variants/shelp-s135/, shelp-g270/ + ../../models/*/Modelfile{,.mac}
 python3 check_ready.py   # must end with "READY" (needs: pip install datasets transformers)
 ```
 
@@ -278,13 +282,13 @@ flowchart LR
   commands. `validate.py` enforces all three.
 - Closed assistants (ChatGPT, Siri…) get "No, I'm not X". Open models (Gemma, Llama…)
   get a neutral answer, because shelp *is* built on one.
-- **Rename a model or add a third:** edit `VARIANTS` in `dataset/variants.py` (and, for a
+- **Rename a model or add a third:** edit `VARIANTS` in `dataset/v1/variants.py` (and, for a
   new chat layout, `convert()` and `CHAT_FORMATS` in `make_variants.py`, plus a `VARIANTS` entry
   in `training/scripts/make_notebooks.py`, a model card `models/<slug>/README.md`, and the
   app's model table in `app/src/models.rs`). Then run `make_variants.py`, `check_ready.py`,
   `make_notebooks.py` and `pack_dataset.py`.
 - The name is also the **Ollama tag**. Its file-system form (`:` → `-`) names the data
-  folder (`dataset/data/variants/<slug>/`), model folder (`models/<slug>/`) and GGUF file
+  folder (`dataset/v1/data/variants/<slug>/`), model folder (`models/<slug>/`) and GGUF file
   (`<slug>.gguf`, also the release asset name). Never type these paths by hand in new code; import
   them from `variants.py`.
 
@@ -298,7 +302,7 @@ flowchart LR
 python3 training/scripts/pack_dataset.py     # → training/upload/shelp-data.zip (~1.5 MB)
 ```
 
-It refuses stale variants and records the dataset git commit (with `-dirty` if `dataset/`,
+It refuses stale variants and records the dataset git commit (with `-dirty` if `dataset/v1/`,
 `training/prompt_format.py` or `eval/eval_ollama.py` has uncommitted changes, so **commit
 before packing** when the run matters). It copies `training/prompt_format.py` and
 `eval/eval_ollama.py` into the zip, flat, next to the data. Upload it to
@@ -360,10 +364,10 @@ otherwise): `training/.cache/venv/bin/python training/scripts/fix_gemma_gguf_tok
 # untrained base models (already recorded): eval/results/baseline-test, eval/results/test2-resources
 # v1 models (already recorded): eval/results/v1/ (COMPARISON.md)
 python3 eval/eval_ollama.py --models smollm2:135m shelp:s135 \
-    --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl --run-name s135-vs-base
+    --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl --run-name s135-vs-base
 ```
 
-Always score a trained model with **its own** `dataset/data/variants/<slug>/rows/test.jsonl`,
+Always score a trained model with **its own** `dataset/v1/data/variants/<slug>/rows/test.jsonl`,
 so the identity score checks for its own name. `eval/README.md` lists the exact commands to
 compare a new release with v1.
 
@@ -395,7 +399,7 @@ sequenceDiagram
     participant Git
     participant Kaggle
     participant Ollama
-    You->>Laptop: edit dataset/seeds/*.py
+    You->>Laptop: edit dataset/v1/seeds/*.py
     Laptop->>Laptop: build → validate → prepare → make_variants → check_ready
     You->>Git: commit seeds + manifest (+ docs)
     Laptop->>Laptop: pack_dataset.py (records the commit)
@@ -475,10 +479,10 @@ local only. Big files never go into git: they are GitHub release assets (see the
 
 | Commit | Don't commit (ignored) |
 |---|---|
-| `dataset/seeds/`, all scripts, `training/prompt_format.py`, `variants.py` | `dataset/data/` (generated; rebuild is byte-identical) |
-| `dataset/DATASET_MANIFEST.json` (pins the exact data) | any `*.gguf`, `*.safetensors`, `*.bin`; everything in `models/` except the files on the left |
+| `dataset/v1/seeds/`, all scripts, `training/prompt_format.py`, `variants.py` | `dataset/v1/data/` (generated; rebuild is byte-identical) |
+| `dataset/v1/DATASET_MANIFEST.json` (pins the exact data) | any `*.gguf`, `*.safetensors`, `*.bin`; everything in `models/` except the files on the left |
 | `models/README.md`, `models/download.sh`, `models/<slug>/{README.md,Modelfile,Modelfile.mac}` | `eval/results/**/rows-*.jsonl` (per-row outputs) |
-| `dataset/docs/`, `training/guides/`, READMEs, this file | `training/upload/` (the zip), `training/.cache/` |
+| `dataset/v1/docs/`, `training/guides/`, READMEs, this file | `training/upload/` (the zip), `training/.cache/` |
 | `training/notebooks/` + `training/scripts/` | `app/target/`, `dist/` (build outputs) |
 | `eval/results/<run>/summary.{md,json}` and reports (`v1/COMPARISON.md`) | the `dataset/models` symlink, tokens, `.env`, virtual envs, caches |
 
@@ -507,7 +511,7 @@ Habits:
 
 | Topic | Read |
 |---|---|
-| Dataset pipeline, step by step, with diagrams | `dataset/README.md`, `dataset/docs/00-start-here.md` … `10-variants.md` |
+| Dataset pipeline, step by step, with diagrams | `dataset/README.md`, `dataset/v1/README.md`, `dataset/v1/docs/00-start-here.md` … `10-variants.md` |
 | Eval script, metrics, comparing with baseline / v1 | `eval/README.md`, `eval/results/v1/COMPARISON.md` |
 | The models: cards, download, Ollama, releases | `models/README.md`, `models/shelp-g270/README.md`, `models/shelp-s135/README.md` |
 | The Rust app, packaging, CI | `app/DESIGN.md`, `packaging/`, `.github/workflows/`, `CONTRIBUTING.md` |

@@ -5,7 +5,7 @@
 
 Sources (in priority order when two tasks collide):
   1. curated v2 tasks   dataset/v2/curated/{files,text,system,net,dev}.py
-  2. v1 seed tasks      dataset/seeds/*.py (read-only), merged into 1. when the command is the same
+  2. v1 seed tasks      dataset/v1/seeds/*.py (read-only), merged into 1. when the command is the same
   3. identity/refusals  dataset/v2/curated/nonshell.py (+ v1 identity)
   4. tldr-pages         dataset/v2/.cache/tldr-dl (python3 dataset/v2/fetch_tldr.py), CC BY 4.0
 

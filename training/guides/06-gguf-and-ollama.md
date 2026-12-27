@@ -49,7 +49,7 @@ What happens, step by step:
 |---|---|
 | `== 1. checks` | Ollama is running; the file really is a GGUF (catches half-finished downloads) |
 | `== 2. place the file` | copies it to `models/shelp-s135/shelp-s135.gguf` (not in git; the name the committed Modelfile expects) |
-| `== 3. ollama create shelp:s135` | registers the model under the tag `shelp:s135`, using `models/shelp-s135/Modelfile` (written by `dataset/make_variants.py`): the right chat template, the shelp system prompt, stop tokens and temperature 0. Ends with `success` |
+| `== 3. ollama create shelp:s135` | registers the model under the tag `shelp:s135`, using `models/shelp-s135/Modelfile` (written by `dataset/v1/make_variants.py`): the right chat template, the shelp system prompt, stop tokens and temperature 0. Ends with `success` |
 | `== 4. five test questions` | asks five questions with the exact training prompt (the system prompt plus the `os / shell / request` lines, as the shelp app sends them) and prints the answers with timings |
 | `== 5. full eval` | runs `eval/eval_ollama.py` on this model's 280 test rows. Results go to `eval/results/after-train-shelp-s135/` |
 
@@ -101,7 +101,7 @@ use:
 
 ```bash
 python3 eval/eval_ollama.py --models smollm2:135m shelp:s135 \
-    --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl --run-name s135-vs-base
+    --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl --run-name s135-vs-base
 ```
 
 Use `--split valid` instead of `--eval-file …` only for the base models. For fine-tuned
@@ -113,8 +113,8 @@ than plain `shelp`.
 After you've installed both:
 
 ```bash
-python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl --run-name final-s135
-python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/data/variants/shelp-g270/rows/test.jsonl --run-name final-g270
+python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl --run-name final-s135
+python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/v1/data/variants/shelp-g270/rows/test.jsonl --run-name final-g270
 ```
 
 Run them separately: each model has its own rows file (its own name in the identity
@@ -139,7 +139,7 @@ Then score all three:
 
 ```bash
 for t in shelp:s135 shelp:s135-f16 shelp:s135-q4; do
-  python3 eval/eval_ollama.py --models $t --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl --run-name prec-${t//:/-}
+  python3 eval/eval_ollama.py --models $t --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl --run-name prec-${t//:/-}
 done
 ```
 

@@ -24,7 +24,7 @@ One line per (task, os):
 ## Training rows: dataset/v2/data/ (gitignored, generated)
 data/final/{train,valid,test}.jsonl in the same chat layout as v1 data/final (system,user | assistant),
 data/final/rows/{valid,test}.jsonl eval rows: {task_id, family, os, shell, request, command, alternatives, safety, explanation, category, common}.
-Then dataset/make_variants.py-style per-model copies under data/variants/<slug>/ (same layout as v1, so the zip/notebook flow is the same).
+Then dataset/v1/make_variants.py-style per-model copies under data/variants/<slug>/ (same layout as v1, so the zip/notebook flow is the same).
 Size target 50k-100k rows, >= 10 wordings per task per OS.
 
 ## Lookup table (app)

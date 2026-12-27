@@ -14,7 +14,7 @@ Read the pages in order. Each one builds on the one before.
 | 06 | [Data files](06-data-files.md) | What is inside `data/`? |
 | 07 | [How-to recipes](07-how-to.md) | How do I add tasks, fix errors, add refusals? |
 | 08 | [Prepare](08-prepare.md) | How are the final training files made? (`prepare.py`) |
-| 09 | [Eval with Ollama](09-eval.md) | How do I score a model on the eval set? (moved to `eval/`: [eval/README.md](../../eval/README.md)) |
+| 09 | [Eval with Ollama](09-eval.md) | How do I score a model on the eval set? (moved to `eval/`: [eval/README.md](../../../eval/README.md)) |
 | 10 | [Model variants](10-variants.md) | How does each model learn its own name (`shelp:s135`, `shelp:g270`) and get its chat layout? (`make_variants.py`) |
 
 > **Viewing the diagrams.** Most diagrams are written in *Mermaid*, a text
@@ -76,7 +76,7 @@ Page [01](01-pipeline.md) walks through this step by step.
 ## The files at a glance
 
 ```
-dataset/
+dataset/v1/
 ├── README.md            short summary + quick start
 ├── docs/                ← you are here
 ├── seeds/               INPUT: hand-written tasks (the only place you edit data)
@@ -103,7 +103,7 @@ dataset/
 ├── export.py            data/*.jsonl  →  data/export/*.jsonl (other formats, optional)
 └── data/                OUTPUT: generated, never edit by hand, rebuild any time
 
-Next to dataset/ (repository root):
+At the repository root:
 training/prompt_format.py   the exact text layout the model reads and writes (shared with the app)
 eval/eval_ollama.py         scores models in Ollama; results in eval/results/
 models/<slug>/              Modelfiles + model card; the GGUF itself is a release asset

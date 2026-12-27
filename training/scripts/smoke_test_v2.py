@@ -10,7 +10,7 @@ early stopping + probe callback, merge, original-tokenizer copy, GGUF f16 + q8_0
 conversion, the CONTROL-token check, the reload sanity check, the eval JSON.
 
 Data: training/upload/shelp-data-v2.zip if it exists, else a tiny fake zip in the
-v2 layout made from the v1 data (dataset/data/variants), written to the scratch folder.
+v2 layout made from the v1 data (dataset/v1/data/variants), written to the scratch folder.
 Needs: training/.cache/venv with transformers/trl/datasets/accelerate/peft (pins in
 make_notebooks_v2.py) and training/.cache/llama.cpp (scripts/convert_to_gguf.sh makes both).
 Outputs: training/.cache/smoke-v2/<key>/ (gitignored).
@@ -36,7 +36,7 @@ REAL_ZIP = ROOT / "training" / "upload" / "shelp-data-v2.zip"
 def fake_zip():
     """v1 rows reshaped into the v2 layout (family, alternatives, common, ...)."""
     out = SMOKE / "fake-data" / "shelp-data-v2.zip"
-    v1 = ROOT / "dataset" / "data" / "variants"
+    v1 = ROOT / "dataset" / "v1" / "data" / "variants"
     rnd = random.Random(0)
     files = {"prompt_format.py": (ROOT / "training" / "prompt_format.py").read_bytes()}
     for slug in ("shelp-g270", "shelp-s135"):

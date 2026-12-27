@@ -15,7 +15,7 @@ the v1 models are weakest on tasks they have never seen.
 |---|---|
 | [`app/`](app/) | The Rust crate: CLI, daemon, inference, shell hooks ([design notes](app/DESIGN.md)) |
 | [`packaging/`](packaging/) | `.deb` builders, macOS `.pkg` and tarball, Homebrew tap formula (tap not published yet), `install.sh`, license texts |
-| [`dataset/`](dataset/) | Seeds and scripts that build the training data ([v1](dataset/README.md), [v2](dataset/v2/README.md)); the generated data is not in git |
+| [`dataset/`](dataset/) | Seeds and scripts that build the training data ([v1](dataset/v1/README.md), [v2](dataset/v2/README.md), [v3](dataset/v3/README.md)); the generated data is not in git |
 | [`training/`](training/) | Fine-tuning notebooks and GGUF conversion scripts |
 | [`eval/`](eval/) | Evaluation code and results |
 | [`models/`](models/) | Modelfiles, model cards, `download.sh` (weights live on Hugging Face) |
@@ -81,9 +81,9 @@ in the v2 format ([dataset/v2/CONTRACT.md](dataset/v2/CONTRACT.md)); until
 
 ## Model pipeline
 
-Start with [dataset/README.md](dataset/README.md) (v1: quick start, what a row looks like,
+Start with [dataset/v1/README.md](dataset/v1/README.md) (v1: quick start, what a row looks like,
 safety labels), [dataset/v2/README.md](dataset/v2/README.md) (v2: one command builds the
-task-held-out dataset) and [MAINTENANCE.md](MAINTENANCE.md) (the whole loop: change data, rebuild, train,
+task-held-out dataset), [dataset/v3/README.md](dataset/v3/README.md) (v3: six systems) and [MAINTENANCE.md](MAINTENANCE.md) (the whole loop: change data, rebuild, train,
 convert to GGUF, evaluate). The pipeline needs only Python 3.10+ and bash for the data steps.
 Where things live:
 
@@ -94,19 +94,19 @@ Where things live:
 | [eval/](eval/) | evaluation (`eval/eval_ollama.py`, [eval/README.md](eval/README.md)) and committed summaries in `eval/results/` |
 | [models/](models/) | Modelfiles, model cards and `models/download.sh`; the `*.gguf` files are not in git |
 
-### Adding dataset rows
+### Adding dataset rows (v1)
 
-1. Edit or add a task in `dataset/seeds/` (see `dataset/docs/02-seeds.md` and
-   `dataset/docs/07-how-to.md`). Give both `macos`/`zsh` and `debian`/`bash` commands when the
+1. Edit or add a task in `dataset/v1/seeds/` (see `dataset/v1/docs/02-seeds.md` and
+   `dataset/v1/docs/07-how-to.md`). Give both `macos`/`zsh` and `debian`/`bash` commands when the
    task exists on both.
 2. Rebuild and check:
    ```sh
-   cd dataset
+   cd dataset/v1
    python3 build.py && python3 validate.py    # validate.py must print OK
    python3 prepare.py
    ```
 3. Commit the seed change and the updated `DATASET_MANIFEST.json`. Generated files in
-   `dataset/data/` are not committed; they rebuild byte-for-byte from the seeds.
+   `dataset/v1/data/` are not committed; they rebuild byte-for-byte from the seeds.
 
 Label rules: anything that deletes or overwrites data, uses `sudo`, kills processes, changes
 system state, exposes the network or runs a script from the internet is `confirm`. When in
@@ -122,7 +122,7 @@ or newline silently makes the shipped models worse. If you change one, change th
 same pull request, re-run the Rust prompt tests, and expect to retrain the models.
 
 The same goes for the guard patterns: `app/src/guard.rs` ports `CONFIRM_MARKERS` from
-`dataset/prepare.py` and `dataset/v2/lib/policy.py`, and adds more of its own. A pattern added to one
+`dataset/v1/prepare.py` and `dataset/v2/lib/policy.py`, and adds more of its own. A pattern added to one
 of those Python files must be added to the guard too.
 
 ## Large files never go in git

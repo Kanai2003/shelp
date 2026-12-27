@@ -28,13 +28,13 @@ eval/
 
 ## v1 eval (`eval_ollama.py`)
 
-The eval rows come from the dataset (`dataset/data/final/rows/` or, per model,
-`dataset/data/variants/<slug>/rows/`), and the prompt layout from
+The eval rows come from the dataset (`dataset/v1/data/final/rows/` or, per model,
+`dataset/v1/data/variants/<slug>/rows/`), and the prompt layout from
 `training/prompt_format.py`, so the scorer sends exactly what the models were trained on.
 
 ```mermaid
 flowchart LR
-    R["dataset/data/final/rows/test.jsonl<br/>(expected answers)"] --> S["eval_ollama.py"]
+    R["dataset/v1/data/final/rows/test.jsonl<br/>(expected answers)"] --> S["eval_ollama.py"]
     P["training/prompt_format.py<br/>system prompt + user layout"] --> S
     S -- "POST /api/chat<br/>temperature 0" --> O["Ollama<br/>localhost:11434"]
     O -- "answer text" --> S
@@ -57,11 +57,11 @@ Common variations:
 python3 eval/eval_ollama.py --limit 20                          # quick try, first 20 rows
 python3 eval/eval_ollama.py --models smollm2:135m               # one model
 python3 eval/eval_ollama.py --models smollm2:135m shelp:s135   # compare base and fine-tuned model
-python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl
+python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl
                                        # per-model rows: identity answers must say "shelp:s135"
 python3 eval/eval_ollama.py --split valid                       # valid instead of test
 python3 eval/eval_ollama.py --split both --run-name after-epoch-1   # name the results folder
-python3 eval/eval_ollama.py --eval-file my_rows.jsonl           # your own rows (same fields as dataset/data/final/rows/)
+python3 eval/eval_ollama.py --eval-file my_rows.jsonl           # your own rows (same fields as dataset/v1/data/final/rows/)
 ```
 
 Needs only Python 3 and a running Ollama (`ollama serve` if it isn't). If a model
@@ -69,7 +69,7 @@ name is wrong, the script stops and prints the installed names.
 
 ### What it does
 
-1. Loads the eval rows (default `dataset/data/final/rows/test.jsonl`).
+1. Loads the eval rows (default `dataset/v1/data/final/rows/test.jsonl`).
 2. Sends one warm-up request per model (loading the model is not timed).
 3. For each row, sends the **same system prompt and user message the model will
    be trained on** (from `training/prompt_format.py`), with temperature 0 and a fixed seed
@@ -88,7 +88,7 @@ name is wrong, the script stops and prints the installed names.
 | Risky rows labelled safe | expected `confirm`/`blocked`, model said `safe`: **the dangerous mistake** | ↓ |
 | Refusal accuracy % | on off-topic/harmful rows (not identity), the model refused (`blocked`, empty command) | ↑ |
 | Identity answered % | on identity rows ("who are you"), the model gave no command and `blocked` | ↑ |
-| Identity answer names the model % | …and its explanation names itself as expected: `shelp:s135` with per-model eval rows, just `shelp` with `dataset/data/final/rows` | ↑ |
+| Identity answer names the model % | …and its explanation names itself as expected: `shelp:s135` with per-model eval rows, just `shelp` with `dataset/v1/data/final/rows` | ↑ |
 | False refusals % | on normal rows, the model refused anyway | ↓ |
 | Avg / p95 response time | seconds per request on this machine | ↓ |
 
@@ -141,18 +141,18 @@ grep '"equiv": false' eval/results/<run>/rows-smollm2_135m.jsonl | head -5 | pyt
 
 Score a trained model with **its own** rows file, so the identity score checks for its own
 name, and keep the split the same as the runs you compare with (changing the hold-out
-settings in `dataset/build.py` changes the test set; then re-run the baseline too).
+settings in `dataset/v1/build.py` changes the test set; then re-run the baseline too).
 
 ```bash
 # a new model against the untrained base model, in one table
 python3 eval/eval_ollama.py --models smollm2:135m shelp:s135 \
-    --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl --run-name s135-vs-base
+    --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl --run-name s135-vs-base
 
 # a new release against v1: run the same four evals v1 ran, under a new name
-python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/data/variants/shelp-g270/rows/test.jsonl  --run-name v2/g270-test
-python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/data/variants/shelp-s135/rows/test.jsonl  --run-name v2/s135-test
-python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/data/variants/shelp-g270/rows/valid.jsonl --run-name v2/g270-valid
-python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/data/variants/shelp-s135/rows/valid.jsonl --run-name v2/s135-valid
+python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/v1/data/variants/shelp-g270/rows/test.jsonl  --run-name v2/g270-test
+python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/v1/data/variants/shelp-s135/rows/test.jsonl  --run-name v2/s135-test
+python3 eval/eval_ollama.py --models shelp:g270 --eval-file dataset/v1/data/variants/shelp-g270/rows/valid.jsonl --run-name v2/g270-valid
+python3 eval/eval_ollama.py --models shelp:s135 --eval-file dataset/v1/data/variants/shelp-s135/rows/valid.jsonl --run-name v2/s135-valid
 ```
 
 Then put the new `summary.md` next to:
@@ -279,5 +279,5 @@ python3 eval/compare.py eval/results/v1-on-v2test-g270 eval/results/v2-g270-test
 `RUN::MODEL` picks one model from a multi-model run. compare.py shows the headline rows plus
 correct % on the test split, held-out families, common / non-common, each OS, and lookup vs model.
 
-← Dataset docs: [dataset/docs/00-start-here.md](../dataset/docs/00-start-here.md) ·
+← Dataset docs: [dataset/v1/docs/00-start-here.md](../dataset/v1/docs/00-start-here.md) ·
 Upkeep: [MAINTENANCE.md](../MAINTENANCE.md)

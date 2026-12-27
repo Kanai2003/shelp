@@ -1,4 +1,4 @@
-//! Safety guard: a port of `CONFIRM_MARKERS` from dataset/prepare.py.
+//! Safety guard: a port of `CONFIRM_MARKERS` from dataset/v1/prepare.py.
 //!
 //! The model labels each command safe / confirm / blocked. The guard never lowers a
 //! label; it raises "safe" to "confirm" when the command matches a risky pattern, maps

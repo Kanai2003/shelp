@@ -37,7 +37,7 @@ It knows two targets only: **macOS with zsh** and **Debian/Ubuntu with bash**.
 | Quantization | Q8_0 |
 | Base model | HuggingFaceTB/SmolLM2-135M-Instruct |
 | Training | full fine-tune, 3 epochs (~1,505 steps), lr 1e-4, batch 16 × 2, fp16 mixed, one T4 |
-| Training data | shelp dataset v1: 625 hand-written tasks → 16,048 train rows (`dataset/` in the repo) |
+| Training data | shelp dataset v1: 625 hand-written tasks → 16,048 train rows (`dataset/v1/` in the repo) |
 
 Get it with the repository's download script (verifies the checksum):
 

@@ -2,7 +2,7 @@
 """Pack only what the v2 LoRA notebook needs into a Kaggle dataset zip.
 
     python3 training/scripts/pack_v2_kaggle.py
-    # reads  dataset/shelp-dataset-v2/   (the unzipped shelp-dataset-v2 bundle, git-ignored)
+    # reads  dataset/v2/shelp-dataset-v2/   (the unzipped shelp-dataset-v2 bundle, git-ignored)
     # writes training/upload/shelp-dataset-v2-kaggle.zip   (git-ignored)
 
 Notebook: training/notebooks/v2/shelp_g270_lora_v2.ipynb. Row counts are checked against stats.json
@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SRC = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dataset" / "shelp-dataset-v2"
+SRC = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dataset" / "v2" / "shelp-dataset-v2"
 OUT = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "training" / "upload" / "shelp-dataset-v2-kaggle.zip"
 FILES = ["train.jsonl", "train_small.jsonl", "valid.jsonl", "test.jsonl", "test_paraphrase.jsonl",
          "test_tldr.jsonl", "test_regression.jsonl", "stats.json"]

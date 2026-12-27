@@ -9,7 +9,7 @@
 # What it does:
 #   1. checks Ollama is running and the file really is a GGUF
 #   2. copies it to models/<slug>/<slug>.gguf (only for the default tag)
-#   3. `ollama create <tag>` with models/<slug>/Modelfile (made by dataset/make_variants.py)
+#   3. `ollama create <tag>` with models/<slug>/Modelfile (made by dataset/v1/make_variants.py)
 #      (chat template, shelp system prompt, stop tokens, temperature 0)
 #   4. asks it five test questions
 #   5. with --eval: eval/eval_ollama.py on the model's own test rows -> eval/results/after-train-<tag>/

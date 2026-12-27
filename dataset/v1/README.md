@@ -1,4 +1,4 @@
-# shelp training dataset
+# shelp training dataset v1
 
 Data for fine-tuning **SmolLM2-135M** (backup: Gemma 3 270M) to turn a request
 like `shelp "ip address"` into one shell command, for:
@@ -15,14 +15,14 @@ like `shelp "ip address"` into one shell command, for:
 ## Quick start
 
 ```bash
-cd dataset
+cd dataset/v1
 python3 build.py      # seeds -> data/train.jsonl, data/eval.jsonl, data/stats.json
 python3 validate.py   # must print OK
 python3 prepare.py    # -> data/final/{train,valid,test}.jsonl: checked, balanced, ready to train
 python3 make_variants.py  # -> data/variants/shelp-s135/, shelp-g270/: one copy per model (see docs/10-variants.md)
 python3 check_ready.py  # go/no-go before training (needs: pip install datasets transformers)
 python3 export.py     # optional: other formats in data/export/
-python3 ../eval/eval_ollama.py  # score Ollama models on the test split (see ../eval/README.md)
+python3 ../../eval/eval_ollama.py  # score Ollama models on the test split (see ../../eval/README.md)
 ```
 
 Related folders at the repository root: `training/` (notebooks, guides, and
@@ -192,7 +192,7 @@ aren't installed on the current machine. It helps spot typos in command names.
 
 ## Version control: why `data/` is not in git
 
-`dataset/data/` (about 24 MB) is **not committed**, and Git LFS is not used:
+`dataset/v1/data/` (about 24 MB) is **not committed**, and Git LFS is not used:
 
 - **It's generated.** `build.py` + `prepare.py` recreate every file byte-for-byte
   from `seeds/`. `check_ready.py` proves this on every run. The seeds and scripts
@@ -214,12 +214,12 @@ example as a Hugging Face dataset. Don't put it in this repository.
 ## Files
 
 ```
-dataset/
+dataset/v1/
   build.py          seeds -> data/train.jsonl, data/eval.jsonl, data/stats.json
   validate.py       sanity checks (run after every build)
   prepare.py        -> data/final/{train,valid,test}.jsonl, checked + balanced (train on these)
   make_variants.py  -> data/variants/<model>/: name filled in, per-model chat layout,
-                    + ../models/<slug>/Modelfile and Modelfile.mac
+                    + ../../models/<slug>/Modelfile and Modelfile.mac
   variants.py       the model names (shelp:s135, shelp:g270) and every path derived from them
   check_ready.py    final go/no-go check before training
   DATASET_MANIFEST.json  hashes of data/final/*, committed to pin the exact data
@@ -229,8 +229,8 @@ dataset/
   data/             generated; rebuild any time, don't hand-edit
 
 Used from elsewhere in the repository:
-  ../training/prompt_format.py  exact model input/output layout + parser (shared with the app);
-                                every script here adds ../training to sys.path to import it
-  ../eval/eval_ollama.py        scores Ollama models (results in ../eval/results/)
-  ../models/<slug>/             Modelfiles + model card (committed), GGUF (release asset, not in git)
+  ../../training/prompt_format.py  exact model input/output layout + parser (shared with the app);
+                                every script here adds ../../training to sys.path to import it
+  ../../eval/eval_ollama.py     scores Ollama models (results in ../../eval/results/)
+  ../../models/<slug>/          Modelfiles + model card (committed), GGUF (release asset, not in git)
 ```
