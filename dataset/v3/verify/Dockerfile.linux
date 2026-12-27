@@ -1,0 +1,25 @@
+# Ubuntu 24.04 with GNU userland plus the package managers, service managers and firewalls of the
+# other Linux families (pacman, dnf, zypper, rpm, OpenRC, firewalld, snapper, SELinux tools ...).
+# Used to check shared Linux commands and the flags of pacman / zypper / OpenRC / firewall-cmd.
+# Fedora's dnf5 and Alpine's busybox + apk are checked in their own official root filesystems.
+ARG BASE=ubuntu:24.04
+FROM ${BASE}
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+ coreutils findutils grep sed gawk diffutils patch util-linux util-linux-extra procps psmisc iproute2 iputils-ping \
+ iputils-tracepath iputils-arping traceroute net-tools bind9-dnsutils whois netcat-openbsd curl wget ca-certificates \
+ openssh-client openssh-server rsync git git-lfs jq tar gzip bzip2 xz-utils zstd zip unzip p7zip-full lsof file less \
+ bc tree htop btop ncdu tmux screen vim-tiny nano zsh python3 python3-pip python3-venv nodejs npm golang-go cargo \
+ make gcc cmake sqlite3 openssl gnupg xclip xsel wl-clipboard xdg-utils at cron sudo man-db apt-file \
+ systemd systemd-sysv systemd-container systemd-resolved systemd-timesyncd dbus ufw iptables nftables firewalld kmod pciutils usbutils lshw dmidecode lm-sensors sysstat \
+ strace ltrace binutils inotify-tools rfkill iw wireless-tools e2fsprogs btrfs-progs xfsprogs dosfstools exfatprogs ntfs-3g \
+ parted fdisk gdisk cryptsetup-bin lvm2 mdadm smartmontools nvme-cli hdparm pv entr fzf ripgrep fd-find bat hyperfine \
+ poppler-utils qpdf aria2 telnet mtr-tiny nmap iperf3 apache2-utils lynx w3m \
+ moreutils acl attr libnotify-bin alsa-utils dconf-cli libglib2.0-bin docker.io docker-compose-v2 podman buildah skopeo \
+ gh rename bsdextrautils ncal acct lsb-release ruby perl redis-tools httpie colordiff wdiff gettext-base \
+ plocate tcpdump iotop nethogs iftop network-manager flatpak snapd snapper \
+ pacman-package-manager makepkg meson ninja-build pkg-config libcap-dev libpam0g-dev zypper dnf rpm opendoas dracut selinux-utils policycoreutils policycoreutils-python-utils \
+ apparmor apparmor-utils locales tzdata libimage-exiftool-perl imagemagick ffmpeg pandoc upower udisks2 pulseaudio-utils \
+ postgresql-client mariadb-client distrobox wireguard-tools neovim shellcheck default-jre-headless rename dos2unix \
+ yq ansible-core stow restic borgbackup rclone fish power-profiles-daemon brightnessctl playerctl grub-common grub2-common hunspell \
+ && ln -sf /usr/bin/fdfind /usr/local/bin/fd && ln -sf /usr/bin/batcat /usr/local/bin/bat

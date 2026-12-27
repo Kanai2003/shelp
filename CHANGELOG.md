@@ -5,6 +5,13 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Models and data
+- shelp-dataset-v3 pipeline (`dataset/v3/`): 300,000 training rows for Debian/Ubuntu, Arch, Fedora/RHEL,
+  openSUSE, Alpine and macOS, with test files per system, a Kaggle notebook (`training/notebooks/v3/`)
+  and guide 10. No model is trained on it yet, and the app does not use it.
+- `dataset/` has one folder per version: v1 moved from `dataset/` to `dataset/v1/`, and the local v2 bundle
+  belongs in `dataset/v2/shelp-dataset-v2/`. Generated files need moving once: see `dataset/README.md`.
+
 ## [0.2.3] - 2026-12-24 (preview)
 
 ### Safety
