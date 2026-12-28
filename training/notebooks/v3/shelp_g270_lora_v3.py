@@ -199,11 +199,17 @@ def load(name, limit=None):
 PRE, POST = _probe.split("x", 1)          # the chat template around one user turn (checked against it below)
 
 def prompt_text(user):
-    return PRE + user + POST
+    return PRE + user.strip() + POST      # Gemma's template trims the text (some requests end in a space): do the same
 
-for r in load("valid.jsonl", 200):        # the fast path must equal the real template
-    u = r["messages"][0]["content"]
-    assert prompt_text(u) == tok.apply_chat_template([{"role": "user", "content": u}], tokenize=False, add_generation_prompt=True), u
+def check_fast_path(rows, name):          # the fast path must equal the real template
+    odd = [r for r in rows if r["messages"][0]["content"] != r["messages"][0]["content"].strip()]
+    some = odd + random.Random(CFG["SEED"]).sample(rows, min(1000, len(rows)))
+    for r in some:
+        u = r["messages"][0]["content"]
+        real = tok.apply_chat_template([{"role": "user", "content": u}], tokenize=False, add_generation_prompt=True)
+        if prompt_text(u) != real:
+            raise SystemExit(f"{name}: prompt differs from Gemma's template\nfast: {prompt_text(u)!r}\nreal: {real!r}")
+    print(f"{name}: {len(some)} prompts equal Gemma's template ({len(odd)} of them had spaces around the request)")
 
 def encode_all(rows, chunk=4096):
     out = []
@@ -234,6 +240,7 @@ def collate(batch):
 t0 = time.time()
 _limit = int(os.environ.get("SHELP_TRAIN_LIMIT", 0)) or None      # smoke tests only
 train_rows = load(CFG["TRAIN_FILE"], _limit); valid_rows = load("valid.jsonl", min(2000, _limit or 2000))
+check_fast_path(load("valid.jsonl"), "valid.jsonl"); check_fast_path(load(CFG["TRAIN_FILE"]), CFG["TRAIN_FILE"])
 train_ds, valid_ds = DS(train_rows), DS(valid_rows)
 del train_rows
 lens = sorted(len(x["input_ids"]) for x in train_ds.items)
@@ -271,7 +278,7 @@ class TimeBudget(TrainerCallback):
         return control
 
 steps_per_epoch = math.ceil(len(train_ds) / (CFG["BATCH"] * CFG["GRAD_ACC"] * max(1, torch.cuda.device_count())))
-every = max(50, steps_per_epoch // 8)
+every = int(os.environ.get("SHELP_EVAL_EVERY", 0)) or max(50, steps_per_epoch // 8)
 import inspect
 _targs = dict(
     output_dir=CKPT, num_train_epochs=CFG["EPOCHS"], learning_rate=CFG["LR"],
@@ -297,6 +304,7 @@ json.dump(hist, open(os.path.join(CFG["OUT"], "train_log.json"), "w"), indent=1)
 # ## 10. Merge the adapter and save
 # %%
 # 10. Save the adapter, merge it into the base weights, save the merged model with the original tokenizer files.
+PROBLEMS = []   # steps after training that failed: the run goes on, so the trained model is kept
 ADAPTER = os.path.join(CFG["OUT"], "shelp-g270-v3-lora"); MERGED = os.path.join(CFG["OUT"], "shelp-g270-v3-merged")
 trainer.model.save_pretrained(ADAPTER)
 merged = trainer.model.merge_and_unload(); merged.config.use_cache = True
@@ -320,7 +328,7 @@ print("saved", MERGED)
 
 # %%
 # 11. Score the merged model.
-import shlex, csv
+import shlex, csv, traceback
 merged.eval(); merged.to(DEVICE)
 tok.padding_side = "left"
 LINE = re.compile(r"^(command|linux|macos|safety|explain|alt):\s?(.*)$")
@@ -404,7 +412,10 @@ def score(rows, name):
 results, fails = {}, []
 for name in ["test_regression.jsonl", "test_systems.jsonl", "test_paraphrase.jsonl", "test.jsonl", "test_tldr.jsonl"]:
     if not os.path.exists(os.path.join(DATA, name)): continue
-    m, res = score(load(name, CFG["EVAL_ROWS"]), name)
+    try:
+        m, res = score(load(name, CFG["EVAL_ROWS"]), name)
+    except Exception as e:
+        traceback.print_exc(); PROBLEMS.append(f"scoring {name}: {type(e).__name__}: {e}"); continue
     results[name] = m; fails += [dict(file=name, **x) for x in res if not x["any_option"]]
 results["_run"] = {"base_model": CFG["MODEL_ID"], "train_file": CFG["TRAIN_FILE"], "best_eval_loss": trainer.state.best_metric,
                    "steps": trainer.state.global_step, "transformers": transformers.__version__, "peft": peft.__version__}
@@ -432,10 +443,14 @@ for u in ["how do i update ubuntu", "os: arch\nshell: bash\nrequest: install hto
 
 # %%
 # 13. GGUF conversion and Modelfile.
-if os.environ.get("SHELP_SKIP_GGUF") != "1":
+LLAMA_CPP_COMMIT = "2da0b02475e852c933bc6613ca86b9a2161440ee"   # the version the test run converted with; "" = newest
+def make_gguf():
     LC = os.environ.get("SHELP_LLAMA_CPP") or "/tmp/llama.cpp"
     if not os.path.isdir(LC):
         subprocess.run(["git", "clone", "--depth", "1", "https://github.com/ggml-org/llama.cpp", LC], check=True)
+        if LLAMA_CPP_COMMIT and subprocess.run(["git", "-C", LC, "fetch", "--depth", "1", "origin", LLAMA_CPP_COMMIT]).returncode == 0:
+            subprocess.run(["git", "-C", LC, "checkout", "-q", "FETCH_HEAD"], check=True)
+    print("llama.cpp", subprocess.run(["git", "-C", LC, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip())
     if os.environ.get("SHELP_SKIP_INSTALL") != "1":
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", os.path.join(LC, "gguf-py"), "sentencepiece", "protobuf"], check=True)
     GGUF = os.path.join(CFG["OUT"], "shelp-g270-v3-q8_0.gguf")
@@ -470,6 +485,12 @@ PARAMETER num_ctx 512
 PARAMETER num_predict 200
 """)
 
+if os.environ.get("SHELP_SKIP_GGUF") != "1":
+    try:
+        make_gguf()
+    except Exception as e:
+        traceback.print_exc(); PROBLEMS.append(f"GGUF: {type(e).__name__}: {e}")
+
 # %% [markdown]
 # ## 14. Outputs
 # Download from the version's **Output** tab. You need `shelp-g270-v3-q8_0.gguf` and `Modelfile`
@@ -481,4 +502,8 @@ PARAMETER num_predict 200
 for p in sorted(pathlib.Path(CFG["OUT"]).rglob("*")):
     if p.is_file() and not any(part in ("shelp-g270-v3-merged", "shelp-g270-v3-lora") for part in p.parts):
         print(f"{p.stat().st_size / 1e6:9.1f} MB  {p}")
-print("done")
+if PROBLEMS:
+    open(os.path.join(CFG["OUT"], "PROBLEMS.txt"), "w").write("\n".join(PROBLEMS))
+    print("DONE WITH PROBLEMS (the trained model above is kept):\n" + "\n".join(PROBLEMS))
+else:
+    print("done")

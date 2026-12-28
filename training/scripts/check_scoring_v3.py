@@ -1,4 +1,5 @@
-"""Check the v3 notebook's scoring without a model: right answers must score 1, "apt install" everywhere 0.
+"""Check the v3 notebook without a model. Scoring: right answers must score 1, "apt install" everywhere 0.
+Prompts: every request must come out as Gemma's chat template writes it, which trims the spaces around it.
 
     python3 training/scripts/check_scoring_v3.py      # needs dataset/v3/data (python3 dataset/v3/make.py)
 """
@@ -21,4 +22,11 @@ for n in ["test_regression","test_systems","test_paraphrase","test","test_tldr"]
         return g
     ns['generate']=gen; m,_=ns['score'](rows,n); assert m['rows']==len(rows) and m['equivalent']==1 and m['fmt']==1,(n,m)
 rows=ns['load']('test_systems.jsonl',3200); ns['generate']=lambda u:['command: sudo apt install htop\nsafety: confirm\nexplain: x.']*len(u); m,_=ns['score'](rows,'apt'); assert m['any_option']==0
-print('scoring works')
+# Gemma's template: <start_of_turn>user\n + the trimmed text + <end_of_turn>\n<start_of_turn>model\n
+class Tok:
+    def apply_chat_template(self,messages,**_): return '<start_of_turn>user\n'+messages[0]['content'].strip()+'<end_of_turn>\n<start_of_turn>model\n'
+ns['PRE'],ns['POST']=Tok().apply_chat_template([{'content':'x'}]).split('x',1); ns['tok']=Tok()
+exec(grab('def prompt_text(','def encode_all('),ns)
+for n in ["train","train_small","valid","test","test_paraphrase","test_systems","test_tldr","test_regression"]:
+    ns['check_fast_path'](ns['load'](n+'.jsonl'),n+'.jsonl')
+print('scoring and prompts work')

@@ -72,7 +72,7 @@ training/
 │   ├── smoke_test_v2.py           runs every v2 notebook cell on a laptop CPU (2 steps, tiny slice)
 │   ├── pack_dataset.py            dataset/v1/data/variants → upload/shelp-data.zip
 │   ├── pack_v2_kaggle.py          dataset/v2/shelp-dataset-v2/ → upload/shelp-dataset-v2-kaggle.zip (guide 09)
-│   ├── check_scoring_v3.py        tests the v3 notebook's scoring without a model
+│   ├── check_scoring_v3.py        tests the v3 notebook's scoring and prompts without a model
 │   ├── py_to_ipynb.py             percent-format .py → .ipynb (shelp_g270_lora_v2, shelp_g270_lora_v3)
 │   ├── install_in_ollama.sh       .gguf → models/<slug>/ → ollama create → test → eval/results/
 │   ├── convert_to_gguf.sh         fallback: Hugging Face folder → models/<slug>/<slug>.gguf on the laptop

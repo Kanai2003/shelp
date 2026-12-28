@@ -17,6 +17,9 @@ assistant:  command: sudo pacman -S htop
 - Up to 3 `alt: <command>  # <when>` lines, only where another command is right in a situation the text names.
 - About 4% of the rows have no `os:` line: `request: ...` alone, or the bare request (someone using the model without the app). Those requests name the system, or the answer is the same everywhere.
 
+About 1.3% of the requests end in a space, a leftover of how the wordings are generated. Chat templates such as Gemma's trim
+it, so trim the request before you build a prompt. The app does that already.
+
 Extra keys: `kind` (task, combo, tldr, other_system, unknown_system, unknown_tool, identity, refusal), `os`, `task`.
 Only in test files: `also_ok` (other correct commands; count them as right, but not as the exact answer). `test_regression.jsonl` has `accept` and `expect_none` in place of an answer.
 
