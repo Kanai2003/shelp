@@ -3,9 +3,9 @@
 The trained shelp models: their Ollama Modelfiles, model cards and a download script. The
 model files themselves (GGUF, about 150–300 MB each) are **not in git**: they are assets of
 Hugging Face, [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp), one folder per model
-(`shelp-g270-v2.gguf`, the default since 0.2.0, plus the v1 `shelp-g270.gguf` and
-`shelp-s135.gguf`), together with a `SHA256SUMS` file. The v2 model has no Ollama Modelfile
-here; the app runs it directly.
+(`shelp-g270-v4.gguf`, the default since 0.3.0, `shelp-g270-v2.gguf`, the default of 0.2, plus the v1
+`shelp-g270.gguf` and `shelp-s135.gguf`), together with a `SHA256SUMS` file. The v4 and v2 models have no
+Ollama Modelfile here; the app runs them directly.
 
 | Model | Base | File (release asset) | Size | Card |
 |---|---|---|---|---|
@@ -85,10 +85,10 @@ packaging/stage-hf.sh                                                 # -> dist/
 hf upload Kanai2003/shelp dist/hf . --repo-type model
 ```
 
-The asset names must stay `shelp-g270-v2.gguf` / `shelp-g270.gguf` / `shelp-s135.gguf`: the
+The asset names must stay `shelp-g270-v4.gguf` / `shelp-g270-v2.gguf` / `shelp-g270.gguf` / `shelp-s135.gguf`: the
 app, the `.deb` and Homebrew packaging and `download.sh` all use them. A retrained model
 replaces its file on Hugging Face (the Hub keeps every earlier revision); give a new variant a new
-key and folder (for example `shelp-g270-v3`).
+key and folder (for example `shelp-g270-v5`).
 
 v1 SHA-256:
 

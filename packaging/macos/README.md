@@ -4,7 +4,7 @@ Apple Silicon (arm64) only, macOS 13 or newer.
 
 | Way | What you get | Use it when |
 |---|---|---|
-| **`shelp-macos-arm64.pkg`** (main) | `/usr/local/bin/shelp` + the default g270-v2 model, one double-click | most people |
+| **`shelp-macos-arm64.pkg`** (main) | `/usr/local/bin/shelp` + the default g270-v4 model, one double-click | most people |
 | `curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh \| sh` | `~/.local` (no sudo) | scripted / no admin rights |
 | Homebrew: **not available yet** (the `kanai2003/tap` tap is not published) | — | — |
 
@@ -38,7 +38,7 @@ The package installs:
 
 ```
 /usr/local/bin/shelp
-/usr/local/share/shelp/models/shelp-g270-v2.gguf
+/usr/local/share/shelp/models/shelp-g270-v4.gguf
 /usr/local/share/shelp/uninstall.sh
 /usr/local/share/doc/shelp/  README.md LICENSE-MIT LICENSE-APACHE GEMMA_NOTICE.txt GEMMA_TERMS_OF_USE.txt
                              GEMMA_PROHIBITED_USE_POLICY.txt LLAMA_CPP_LICENSE.txt THIRD_PARTY_LICENSES.md
@@ -74,7 +74,7 @@ Homebrew formula, once the tap is published). If you download it with a browser,
 On an Apple Silicon Mac (or a `macos-15` CI runner), after `cargo build --release` in `app/`:
 
 ```sh
-packaging/stage-models.sh --only g270-v2                 # -> dist/models/shelp-g270-v2.gguf
+packaging/stage-models.sh --only g270-v4                 # -> dist/models/shelp-g270-v4.gguf
 packaging/macos/build-pkg.sh --binary app/target/release/shelp --model-dir dist/models --out dist
 packaging/macos/build-tarball.sh --binary app/target/release/shelp --out dist
 ```

@@ -1,0 +1,53 @@
+name: Other Linux
+
+# Installs a published release with install.sh on Arch, Fedora and openSUSE, and asks a few questions.
+# Started by hand after a release: GitHub > Actions > Other Linux > Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version to test, without the v (empty: the latest)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: github.repository_owner == 'Kanai2003'
+    name: ${{ matrix.os }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: arch, image: "archlinux:latest", setup: "pacman -Sy --noconfirm --needed tar xz curl", install: "pacman -S htop" }
+          - { os: fedora, image: "fedora:latest", setup: "dnf install -y tar xz curl", install: "dnf install htop" }
+          - { os: opensuse, image: "opensuse/tumbleweed:latest", setup: "zypper -n install tar xz curl gzip gawk", install: "zypper install htop" }
+    steps:
+      - name: Install and ask
+        env:
+          VERSION: ${{ inputs.version }}
+          IMAGE: ${{ matrix.image }}
+          SETUP: ${{ matrix.setup }}
+          WANT: ${{ matrix.install }}
+        run: |
+          cat > test.sh <<'EOF'
+          set -eu
+          sh -c "$SETUP" >/dev/null
+          base=https://github.com/Kanai2003/shelp/releases
+          if [ -n "$VERSION" ]; then url="$base/download/v$VERSION/install.sh"; set -- --version "$VERSION"; else url="$base/latest/download/install.sh"; set --; fi
+          curl -fsSLO "$url"
+          sh install.sh -y "$@"
+          export PATH="$HOME/.local/bin:$PATH" SHELL=/bin/bash
+          shelp --version
+          shelp install htop | tee answer.txt
+          grep -qF "$WANT" answer.txt
+          # from the model, not the table
+          shelp --json --no-lookup install htop | tee answer.json
+          grep -qF '"source":"model"' answer.json
+          EOF
+          docker run --rm -e VERSION -e SETUP -e WANT -v "$PWD/test.sh:/test.sh:ro" -w /tmp "$IMAGE" sh /test.sh

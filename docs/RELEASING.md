@@ -38,13 +38,15 @@ run the Release workflow by hand for an app release.
    different commit (to rebuild a release, use that tag as `ref`). It then builds Linux on
    `ubuntu-22.04` runners (failing if the binary needs a glibc symbol newer than 2.35) and
    macOS arm64 on `macos-15`, runs the unit tests, builds the `.deb` files, the macOS `.pkg`
-   (g270-v2 bundled, unsigned) and the tarball, installs them on clean runners and asks a real
+   (g270-v4 bundled, unsigned) and the tarball, installs them on clean runners and asks a real
    question. Only when all of that passes does it create the tag on the built commit and
-   publish `shelp_amd64.deb`, `shelp_arm64.deb` (when built), `shelp-model-g270-v2_all.deb`,
+   publish `shelp_amd64.deb`, `shelp_arm64.deb` (when built), `shelp-model-g270-v4_all.deb`,
    `shelp-model-s135_all.deb`, `shelp-macos-arm64.pkg`, `shelp-macos-arm64.tar.gz`,
    `install.sh` and `SHA256SUMS` (bare file names, plus the `.gguf` inside each model package, so
    that `install.sh` can skip a model that has not changed). Running it again for a release that
    already exists replaces its files and updates the title and options.
+   After publishing, run **Actions > Other Linux** ([`other-linux.yml`](../.github/workflows/other-linux.yml)): it
+   installs the release on Arch, Fedora and openSUSE and asks a question on each.
 3. **Homebrew tap (not set up yet).** The `Kanai2003/homebrew-tap` repository does not exist
    yet, so leave `update_homebrew` off. Once the tap exists: with `update_homebrew` on and the
    `HOMEBREW_TAP_TOKEN` secret (a token with push access to `Kanai2003/homebrew-tap`) set, the

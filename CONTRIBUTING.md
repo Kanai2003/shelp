@@ -76,7 +76,8 @@ The verified lookup table (`app/data/lookup.json`, compiled into the binary by `
 is generated, not edited by hand: `app/scripts/build-lookup.py` builds it from catalog files
 in the v2 format ([dataset/v2/CONTRACT.md](dataset/v2/CONTRACT.md)); until
 `dataset/v2/catalog/` exists locally it uses the small hand-reviewed
-`app/data/seed_catalog.jsonl` (`app/scripts/make-seed-catalog.py`). Commit the regenerated
+`app/data/seed_catalog.jsonl` (`app/scripts/make-seed-catalog.py`). The entries from
+`dataset/v3` are added with `app/scripts/v3-catalog.py --all` (its header has the two commands). Commit the regenerated
 `lookup.json` with the change that caused it.
 
 ## Model pipeline

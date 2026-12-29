@@ -26,8 +26,10 @@ as in [guide 09](09-v2-dataset-kaggle.md), with these differences:
 About 1.3% of the requests end in a space, a leftover of how the wordings are generated. Gemma's chat template removes it, so the notebook does
 too, and it compares all of those rows with the real template before training starts.
 
-A short test run (128 rows, no GPU) went through every step on Kaggle on December 28, 2026. No full run has finished yet.
+A short test run (128 rows, no GPU) went through every step on Kaggle on December 28, 2026. The full run finished the same day: see
+[EVALUATION.md](../../docs/EVALUATION.md) for its scores next to v2 and v4.
 `python3 training/scripts/check_scoring_v3.py` tests the scoring and the prompts without a model.
 
-A v3 model also needs a change in the app, because shelp 0.2.3 sends `os: debian` on every Linux:
-[dataset/v3/APP_CHANGES.md](../../dataset/v3/APP_CHANGES.md).
+A model trained this way needs shelp 0.3.0 or newer: 0.2.3 sent `os: debian` on every Linux. What changed in the app:
+[dataset/v3/APP_CHANGES.md](../../dataset/v3/APP_CHANGES.md). The released model, g270-v4, learned from v2 and v3 together:
+[notebooks/v4](../notebooks/v4/README.md).

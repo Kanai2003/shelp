@@ -53,7 +53,7 @@ DEFAULT_CATALOG = REPO / "dataset/v2/catalog"
 DEFAULT_SEED = APP / "data/seed_catalog.jsonl"
 DEFAULT_OUT = APP / "data/lookup.json"
 
-OSES = ("debian", "macos")
+OSES = ("debian", "macos", "arch", "fedora", "opensuse", "alpine", "linux")
 PLACEHOLDER = re.compile(r"\{\{?([A-Za-z_][A-Za-z0-9_]*)\}?\}")
 SAFE_VALUE = re.compile(r"^[A-Za-z0-9._/~+@:,=%-]+$")
 ARGISH = re.compile(r"[./~@:]")
@@ -260,6 +260,25 @@ def rank(task, os_, w):
     return hashlib.sha1(f"{task}|{os_}|{w}".encode()).hexdigest()
 
 
+GNU = ("debian", "arch", "fedora", "opensuse", "linux")
+
+
+def layers(new, old):
+    """The catalog in tables that share what is the same: "shared" (every system), "gnu" (every Linux but Alpine), and
+    one per system for the rest ("debian+" and "macos+" beside the old ones). lookup.rs `find` knows the order."""
+    def same(e):
+        return json.dumps([e["id"], e["command"], e["safety"], e["explanation"], e.get("slots")], ensure_ascii=False)
+
+    out = {"debian": old["debian"], "macos": old["macos"], "shared": [], "gnu": []}
+    left = {o: {same(e): e for e in new[o]} for o in OSES}
+    for name, group in (("shared", OSES), ("gnu", GNU)):
+        for k in [k for k in left[group[0]] if all(k in left[o] for o in group)]:
+            parts = [left[o].pop(k) for o in group]
+            out[name].append({**parts[0], "phrasings": list(dict.fromkeys(w for e in parts for w in e["phrasings"]))})
+    out.update({o + "+" if o in ("debian", "macos") else o: list(left[o].values()) for o in OSES})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--catalog", type=Path, help=f"catalog dir or .jsonl (default {DEFAULT_CATALOG}, else the seed)")
@@ -270,6 +289,7 @@ def main():
     ap.add_argument("--max-other", type=int, default=3, help="wordings per non-table entry in the holdout file")
     ap.add_argument("--allow-unverified", action="store_true",
                     help="EXPERIMENTS ONLY: also take common entries with an empty `verified` (CONTRACT forbids shipping that)")
+    ap.add_argument("--keep", type=Path, metavar="LOOKUP", help="keep the debian and macos entries of this table as they are, and put the catalog in tables of their own (layers)")
     ap.add_argument("--allow-empty", action="store_true", help="write the table even if no entry qualifies")
     args = ap.parse_args()
 
@@ -362,13 +382,18 @@ def main():
                 del e["slots"]
             entries.append(e)
         out["os"][os_] = entries
+    if args.keep:
+        old = json.loads(args.keep.read_text(encoding="utf-8"))
+        out["source"] = f"{old['source']},{','.join(f.name for f in files)}"
+        out["os"] = layers(out["os"], old["os"])
+    out["os"] = {o: v for o, v in out["os"].items() if v}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     args.out.write_text(text + "\n", encoding="utf-8")
 
-    n_ph = sum(len(e["phrasings"]) for o in OSES for e in out["os"][o])
-    n_tpl = sum(1 for o in OSES for e in out["os"][o] if e.get("slots"))
-    print(f"{args.out}: {len(text)} bytes; " + ", ".join(f"{o} {len(out['os'][o])} entries" for o in OSES)
+    n_ph = sum(len(e["phrasings"]) for v in out["os"].values() for e in v)
+    n_tpl = sum(1 for v in out["os"].values() for e in v if e.get("slots"))
+    print(f"{args.out}: {len(text)} bytes; " + ", ".join(f"{o} {len(v)} entries" for o, v in out["os"].items())
           + f"; {n_ph} phrasings; {n_tpl} entries with slots; from {src}", file=sys.stderr)
     print("skipped catalog lines: " + ", ".join(f"{k} {v}" for k, v in skipped.items()), file=sys.stderr)
     if tldr:

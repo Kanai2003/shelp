@@ -27,7 +27,18 @@ pub fn send(req: &Request, autostart: bool, idle_timeout: Duration) -> anyhow::R
         }
         Err(_) => start_daemon(idle_timeout)?,
     };
-    exchange(stream, req)
+    let reply = exchange(stream, req)?;
+    // The daemon of an older shelp can outlive an upgrade for some minutes, and does not know the
+    // new model: replace it. This program has checked the name already.
+    if autostart && !reply.ok && reply.error.starts_with("unknown model") {
+        let _ = UnixStream::connect(&sock).map(|s| exchange(s, &Request::Stop));
+        let t0 = Instant::now();
+        while UnixStream::connect(&sock).is_ok() && t0.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        return exchange(start_daemon(idle_timeout)?, req);
+    }
+    Ok(reply)
 }
 
 fn exchange(stream: UnixStream, req: &Request) -> anyhow::Result<Response> {

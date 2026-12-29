@@ -7,18 +7,19 @@ their own docs: `app/DESIGN.md`, `packaging/`, `CONTRIBUTING.md`; section 2 give
 
 **shelp** is an offline CLI: you type `shelp "ip address"` and it shows one shell command,
 a safety label and a short explanation, then puts the command on your next prompt line
-without running it. It targets Apple Silicon macOS (zsh) and Debian/Ubuntu (bash). The
-model behind it is a small fine-tuned LLM, in two variants:
+without running it. It targets Apple Silicon macOS (zsh) and Linux: Debian/Ubuntu, Arch, Fedora and
+openSUSE (bash). The model behind it is a small fine-tuned LLM, in four variants:
 
 | Variant | Base model | Ollama tag | Files and folders | Release file |
 |---|---|---|---|---|
-| **`shelp:g270-v2`** (default since 0.2.0) | Gemma 3 270M (instruct), LoRA | n/a | `models/v2/` | `shelp-g270-v2.gguf` |
+| **`shelp:g270-v4`** (default since 0.3.0) | Gemma 3 270M (instruct), full fine-tune | n/a | n/a | `shelp-g270-v4.gguf` |
+| **`shelp:g270-v2`** (default of 0.2) | Gemma 3 270M (instruct), LoRA | n/a | `models/v2/` | `shelp-g270-v2.gguf` |
 | **`shelp:g270`** (v1) | Gemma 3 270M (instruct) | `shelp:g270` | `shelp-g270` | `shelp-g270.gguf` |
 | **`shelp:s135`** (small) | SmolLM2-135M-Instruct | `shelp:s135` | `shelp-s135` | `shelp-s135.gguf` |
 
 **Big files never go in git.** The GGUFs (and their `SHA256SUMS`) are
 published on Hugging Face at https://huggingface.co/Kanai2003/shelp (one folder per model); the app packages
-(`.deb`, macOS `.pkg` and tarball) are assets of the app release (`v0.2.0`). `models/download.sh` fetches and verifies
+(`.deb`, macOS `.pkg` and tarball) are assets of the app release (`v0.3.0`). `models/download.sh` fetches and verifies
 the GGUFs.
 
 ---

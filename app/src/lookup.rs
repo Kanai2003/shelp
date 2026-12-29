@@ -264,7 +264,19 @@ impl OsTable {
         for name in &e.slot_names {
             let pat = format!("{{{name}}}");
             if command.contains(&pat) || explanation.contains(&pat) {
-                let v = vals.get(name)?; // never apply a template with a missing slot
+                let mut v = vals.get(name)?.as_str(); // never apply a template with a missing slot
+                // `s/a/b/` can't take a path, and `./{x}` and `https://{x}` say the start already.
+                if v.contains('/')
+                    && command.contains("s/")
+                    && command.contains(&format!("/{pat}/"))
+                {
+                    return None;
+                }
+                for start in ["./", "https://"] {
+                    if command.contains(&format!("{start}{pat}")) {
+                        v = v.strip_prefix(start).unwrap_or(v);
+                    }
+                }
                 command = command.replace(&pat, v);
                 explanation = explanation.replace(&pat, v);
             }
@@ -715,14 +727,277 @@ pub fn table() -> anyhow::Result<&'static Table> {
     r.as_ref().map_err(|e| anyhow::anyhow!("{e}"))
 }
 
-/// Look the request up for `os` ("debian" | "macos").
+/// Look the request up for `os` (see `detect::OS_NAMES`).
+///
+/// "debian" and "macos" hold the v2 entries and come first on these systems. The others hold the v3
+/// tasks: what is the same everywhere ("shared"), on every Linux but Alpine ("gnu"), and the rest
+/// per system. The best match of these wins, the more specific table first. Where nothing matches,
+/// an old Debian entry counts on another Linux if it works there too.
 pub fn find(os: &str, request: &str) -> anyhow::Result<Option<Hit>> {
-    Ok(table()?.find(os, request))
+    let t = table()?;
+    let layers: &[&str] = match os {
+        "macos" => &["macos+", "shared"],
+        "debian" => &["debian+", "gnu", "shared"],
+        "alpine" => &["alpine", "shared"],
+        _ => &[os, "gnu", "shared"],
+    };
+    let ok = |h: &Hit| !renamed(os, &h.command);
+    if matches!(os, "macos" | "debian")
+        && let Some(h) = t.find(os, request)
+    {
+        return Ok(Some(h).filter(ok));
+    }
+    let mut best: Option<Hit> = None;
+    for h in layers.iter().filter_map(|l| t.find(l, request)) {
+        if best.as_ref().is_none_or(|b| h.score > b.score) {
+            best = Some(h);
+        }
+    }
+    let old = || {
+        t.find("debian", request)
+            .filter(|h| works_on(&h.command, os))
+    };
+    Ok(best
+        .or_else(|| {
+            if os == "macos" || os == "debian" {
+                None
+            } else {
+                old()
+            }
+        })
+        .filter(ok))
+}
+
+/// `os name name ...` per line: programs and services whose package or service is called something
+/// else there ("docker" is docker.io on Debian). The table would repeat the name; the model knows
+/// many of the real ones. Written by scripts/v3-catalog.py.
+const RENAMED: &str = include_str!("../data/renamed.txt");
+
+/// The command names a package or a service by a name that this system does not use.
+fn renamed(os: &str, command: &str) -> bool {
+    const MANAGERS: &[&str] = &[
+        "apt",
+        "apk",
+        "dnf",
+        "zypper",
+        "pacman",
+        "rpm",
+        "systemctl",
+        "journalctl",
+        "rc-service",
+        "rc-update",
+    ];
+    let words: Vec<&str> = command.split_whitespace().collect();
+    if words.contains(&"errors") {
+        return true; // "errors in the logs": not a service
+    }
+    words.iter().any(|w| MANAGERS.contains(w))
+        && RENAMED
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .filter(|(name, _)| *name == os)
+            .flat_map(|(_, names)| names.split(' '))
+            .any(|n| words.contains(&n))
+}
+
+/// Words in the table's commands that only Debian and Ubuntu have, or that differ elsewhere.
+const DEBIAN_ONLY: &[&str] = &[
+    "apt",
+    "dpkg",
+    "ufw",
+    "adduser",
+    "lsb_release",
+    "iwgetid",
+    "/media/",
+    "hostname -I",
+    "-aG sudo",
+];
+
+/// Programs of Alpine, or ones that people install themselves and that are the same everywhere.
+const ALPINE: &[&str] = &[
+    "7z",
+    "awk",
+    "base64",
+    "basename",
+    "cargo",
+    "cat",
+    "cd",
+    "chmod",
+    "clear",
+    "cp",
+    "crontab",
+    "curl",
+    "cut",
+    "date",
+    "df",
+    "dig",
+    "docker",
+    "du",
+    "echo",
+    "export",
+    "find",
+    "free",
+    "gh",
+    "git",
+    "go",
+    "grep",
+    "gunzip",
+    "gzip",
+    "head",
+    "id",
+    "jq",
+    "kill",
+    "less",
+    "ln",
+    "ls",
+    "make",
+    "md5sum",
+    "mkdir",
+    "mv",
+    "nano",
+    "node",
+    "nproc",
+    "npm",
+    "npx",
+    "openssl",
+    "passwd",
+    "ping",
+    "pkill",
+    "printenv",
+    "printf",
+    "pwd",
+    "python3",
+    "rm",
+    "rmdir",
+    "rsync",
+    "scp",
+    "sed",
+    "sha256sum",
+    "sort",
+    "source",
+    "sqlite3",
+    "ssh",
+    "ssh-keygen",
+    "stat",
+    "tac",
+    "tail",
+    "tar",
+    "tmux",
+    "top",
+    "touch",
+    "tr",
+    "uname",
+    "uniq",
+    "unzip",
+    "uptime",
+    "wc",
+    "wget",
+    "which",
+    "whoami",
+    "zip",
+];
+
+/// Of [`ALPINE`], the ones that are not BusyBox: their long options work.
+const NOT_BUSYBOX: &[&str] = &[
+    "7z", "cargo", "curl", "docker", "gh", "git", "go", "jq", "make", "node", "npm", "npx",
+    "openssl", "python3", "rsync", "sqlite3", "ssh", "tmux", "zip",
+];
+
+fn works_on(command: &str, os: &str) -> bool {
+    if DEBIAN_ONLY.iter().any(|w| command.contains(w)) {
+        return false;
+    }
+    let systemd = [
+        "systemctl",
+        "journalctl",
+        "timedatectl",
+        "resolvectl",
+        "loginctl",
+        "systemd-",
+    ]
+    .iter()
+    .any(|w| command.contains(w));
+    if os == "linux" {
+        // Void, Gentoo and others can do without systemd.
+        return !systemd || std::path::Path::new("/run/systemd/system").exists();
+    }
+    if os != "alpine" {
+        return true;
+    }
+    // BusyBox has fewer options, and no `date -d yesterday`; `.bashrc` is for bash.
+    let other = [
+        ".bashrc", "$SHELL", "-printf", "-size", "date -d ", "sudo ", "ubuntu",
+    ];
+    !other.iter().any(|w| command.contains(w))
+        && command
+            .split([';', '|', '&'])
+            .filter(|part| !part.trim().is_empty())
+            .all(|part| {
+                let program = part.split_whitespace().next().unwrap_or("");
+                ALPINE.contains(&program)
+                    && (NOT_BUSYBOX.contains(&program) || !part.contains(" --"))
+            })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn other_linux_systems() {
+        let has = |os, request| find(os, request).unwrap().is_some();
+        for os in ["debian", "arch", "fedora", "opensuse", "alpine", "linux"] {
+            assert!(has(os, "git status"), "{os}");
+            assert!(!has(os, "install docker") || os != "debian"); // the package is docker.io
+        }
+        for (os, request, want) in [
+            ("debian", "install htop", "sudo apt install htop"),
+            ("arch", "install htop", "sudo pacman -S htop"),
+            ("fedora", "install htop", "sudo dnf install htop"),
+            ("opensuse", "install htop", "sudo zypper install htop"),
+            ("alpine", "install htop", "doas apk add htop"),
+            ("macos", "install htop", "brew install htop"),
+            ("fedora", "restart nginx", "sudo systemctl restart nginx"),
+            ("alpine", "restart nginx", "doas rc-service nginx restart"),
+            (
+                "debian",
+                "delete all stopped containers",
+                "docker container prune",
+            ),
+            (
+                "alpine",
+                "delete all stopped containers",
+                "docker container prune",
+            ),
+            ("debian", "stop nginx", "sudo systemctl stop nginx"),
+            ("arch", "run ./backup.sh", "./backup.sh"),
+        ] {
+            let hit = find(os, request).unwrap();
+            assert_eq!(
+                hit.map(|h| h.command).as_deref(),
+                Some(want),
+                "{os}: {request}"
+            );
+        }
+        // sed's `/` would end the pattern early
+        assert!(!has(
+            "debian",
+            "replace http://a.com with http://b.com in notes.txt"
+        ));
+        for (command, os, ok) in [
+            ("sudo systemctl restart nginx", "fedora", true),
+            ("sudo systemctl restart nginx", "alpine", false),
+            ("sudo usermod -aG sudo sam", "arch", false),
+            ("sudo usermod -aG docker $USER", "arch", true),
+            ("du -h --max-depth=1 . | sort -rh", "alpine", false),
+            ("git log --oneline -n 20", "alpine", true),
+            ("du -sh * | sort -rh | head -n 20", "alpine", true),
+            ("find . -type f -printf '%s %p\\n'", "alpine", false),
+            ("ps aux --sort=-%cpu | head -n 10", "alpine", false),
+        ] {
+            assert_eq!(works_on(command, os), ok, "{os}: {command}");
+        }
+    }
 
     const FIXTURE: &str = include_str!("../tests/fixtures/lookup.json");
 
@@ -1031,7 +1306,6 @@ mod tests {
             alternatives: Vec<String>,
         }
         let path = std::env::var("SHELP_LOOKUP_HOLDOUT").expect("set SHELP_LOOKUP_HOLDOUT");
-        let t = table().unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         let mut by_kind: HashMap<String, (usize, usize, usize)> = HashMap::new(); // rows, hits ok, wrong
         let mut wrong = Vec::new();
@@ -1039,7 +1313,7 @@ mod tests {
             let r: Row = serde_json::from_str(line).unwrap();
             let e = by_kind.entry(r.kind.clone()).or_default();
             e.0 += 1;
-            if let Some(h) = t.find(&r.os, &r.request) {
+            if let Some(h) = find(&r.os, &r.request).unwrap() {
                 let ok = r.command.as_deref() == Some(h.command.as_str())
                     || r.alternatives.contains(&h.command);
                 if ok {
@@ -1077,7 +1351,7 @@ mod tests {
         if std::env::var_os("SHELP_LOOKUP_SHOW_MISSES").is_some() {
             for line in text.lines().filter(|l| !l.trim().is_empty()) {
                 let r: Row = serde_json::from_str(line).unwrap();
-                if r.kind != "other" && t.find(&r.os, &r.request).is_none() {
+                if r.kind != "other" && find(&r.os, &r.request).unwrap().is_none() {
                     eprintln!(
                         "  miss [{}] {} {:?} ({})",
                         r.kind, r.os, r.request, r.task_id

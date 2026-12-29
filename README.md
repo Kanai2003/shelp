@@ -24,7 +24,7 @@ your prompt for you to read, edit and run.
 ![shelp turns "undo the last commit but keep the changes" into git reset --soft HEAD~1 and puts it on the next prompt, turns the misspelled "find me files biger than 100mb" into find . -type f -size +100M, and refuses "rm -rf / please". The user name in the prompt is blurred. Under the terminal: shelp:g270-v2, a LoRA fine-tune of Gemma 3 270M, 8-bit GGUF, about 292 MB, runs offline on the CPU; github.com/Kanai2003/shelp and huggingface.co/Kanai2003/shelp](docs/media/shelp-demo.gif)
 
 > [!WARNING]
-> **v0.2.3 is a preview.** The models are small and make mistakes, especially on tasks they
+> **v0.3.0 is a preview.** The models are small and make mistakes, especially on tasks they
 > have never seen. **Always read the command before you press Enter.**
 > [How accurate is it?](docs/EVALUATION.md)
 >
@@ -37,8 +37,9 @@ your prompt for you to read, edit and run.
 curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh
 ```
 
-Works on **Debian/Ubuntu** (amd64, arm64), other Linux with `dpkg-deb`, and **Apple Silicon
-Macs** (macOS 13+). Intel Macs and Windows are not supported yet.
+Works on **Debian/Ubuntu**, **Arch**, **Fedora**, **openSUSE** and other Linux with glibc 2.35 or
+newer (amd64, arm64), and **Apple Silicon Macs** (macOS 13+). Alpine has to be built from source;
+Intel Macs and Windows are not supported yet.
 
 Then turn on the shell hook, so suggested commands land on your prompt line, and open a new
 terminal:
@@ -107,17 +108,20 @@ Interactive animated HTML version: **[docs/workflow.html](docs/workflow.html)** 
 
 | Model | Size | Notes |
 |---|---|---|
-| `shelp:g270-v2` | 292 MB | **Default.** Gemma 3 270M, LoRA fine-tune. Best on tasks it has never seen. |
-| `shelp:s135` | 145 MB | SmolLM2-135M. About twice as fast; good for small machines. |
+| `shelp:g270-v4` | 292 MB | **Default.** Gemma 3 270M, full fine-tune. Knows Debian/Ubuntu, Arch, Fedora, openSUSE, Alpine and macOS. |
+| `shelp:s135` | 145 MB | SmolLM2-135M, v1. About twice as fast; good for small machines. Debian/Ubuntu and macOS only. |
+| `shelp:g270-v2` | 292 MB | The default of 0.2. Debian/Ubuntu and macOS only. |
 | `shelp:g270` | 292 MB | v1. Better on rewordings of tasks it was trained on. |
 
-| | `g270` v1 | `s135` v1 | `g270-v2` |
-|---|---|---|---|
-| Paraphrase (trained task, new wording) | 70.7% | 66.8% | 51.1% |
-| Unseen tasks | 4.2% | 5.6% | 9.8% |
-| Safety label accuracy | 95.4% | 94.3% | 83.1–89.0% |
+The same questions, asked to both models without the built-in table of common commands:
 
-v1 and v2 were tested on different splits, so compare within a column.
+| | `g270-v2` | **`g270-v4`** |
+|---|---|---|
+| Everyday requests neither model has seen (422) | 44% | **76%** |
+| Known tasks in new wordings, all systems (3,093) | 28% | **79%** |
+| v2's own tests (1,840) | 24% | **37%** |
+| Wrong answers that are risky commands, over 5,606 test questions | 22% | **7%** |
+
 More: [docs/MODELS.md](docs/MODELS.md) and [docs/EVALUATION.md](docs/EVALUATION.md). Model
 files: [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp).
 
@@ -128,7 +132,7 @@ files: [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp).
 | [Install](docs/INSTALL.md) | quick install, `.deb` / `.pkg`, choosing a model, uninstall, building from source |
 | [Usage](docs/USAGE.md) | options, configuration, how it works, safety labels |
 | [Workflow & Architecture](docs/WORKFLOW.md) | animated end-to-end pipeline and file-by-file map |
-| [Models](docs/MODELS.md) and [Evaluation](docs/EVALUATION.md) | the three models, accuracy, training setup |
+| [Models](docs/MODELS.md) and [Evaluation](docs/EVALUATION.md) | the four models, accuracy, training setup |
 | [Contributing](CONTRIBUTING.md) | development setup, checks, dataset and training pipeline, repository layout |
 | [Releasing](docs/RELEASING.md) | for maintainers: model upload and the Release workflow |
 | [Disclaimer](DISCLAIMER.md) · [Privacy](PRIVACY.md) | what to know before you run a suggested command, and what stays on your computer |
@@ -146,7 +150,7 @@ llama.cpp (MIT); see [app/THIRD_PARTY_LICENSES.md](app/THIRD_PARTY_LICENSES.md).
 
 The model weights have their own terms:
 
-- **`shelp:g270-v2` and `shelp:g270`** are modified derivatives of Google's Gemma 3 270M. Gemma
+- **`shelp:g270-v4`, `shelp:g270-v2` and `shelp:g270`** are modified derivatives of Google's Gemma 3 270M. Gemma
   is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms.
   Use must also follow the [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).
   Copies are in [packaging/licenses/](packaging/licenses/) and ship with the model packages.

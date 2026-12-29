@@ -9,8 +9,8 @@
 #   --tarball-sha256 HEX    use this hash as is
 #   --from-release          SHA256SUMS of release v<version> (downloads the tarball if it is not listed)
 #   --placeholder           write the placeholder REPLACE_WITH_TARBALL_SHA256 (repo copy of the formula)
-# Model source (default: dist/models/shelp-g270-v2.gguf if it exists, else Hugging Face):
-#   --model PATH            sha256 of a local shelp-g270-v2.gguf
+# Model source (default: dist/models/shelp-g270-v4.gguf if it exists, else Hugging Face):
+#   --model PATH            sha256 of a local shelp-g270-v4.gguf
 #   --model-sha256 HEX      use this hash as is
 #   --model-from-release    SHA256SUMS of https://huggingface.co/Kanai2003/shelp ($SHELP_MODELS_URL)
 # Other:
@@ -18,7 +18,7 @@
 #   --repo OWNER/NAME       GitHub repo for release URLs (default: Kanai2003/shelp)
 #
 # Rewrites in Formula/shelp.rb: the stable url (v<version>), `version`, the stable sha256 and the
-# sha256 inside `resource "model-g270-v2"`. Idempotent: running it twice gives the same file.
+# sha256 inside `resource "model-g270-v4"`. Idempotent: running it twice gives the same file.
 # Prints the resulting values. Exit codes: 0 ok, 1 error, 2 usage.
 set -euo pipefail
 
@@ -26,7 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="" TAP_DIR="$ROOT/packaging/homebrew-tap" REPO="Kanai2003/shelp"
 TAR_MODE="release" TAR_ARG="" MODEL_MODE="auto" MODEL_ARG=""
 PLACEHOLDER="REPLACE_WITH_TARBALL_SHA256"
-TARBALL_NAME="shelp-macos-arm64.tar.gz" MODEL_NAME="shelp-g270-v2.gguf"
+TARBALL_NAME="shelp-macos-arm64.tar.gz" MODEL_NAME="shelp-g270-v4.gguf"
 
 usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 die() { echo "update-formula: $*" >&2; exit 1; }
@@ -102,7 +102,7 @@ is_hex64 "$MODEL_SHA" || die "bad model sha256: $MODEL_SHA"
 
 # Rewrite: top-level url/version/sha256 (2-space indent) and the sha256 inside the model resource.
 awk -v ver="$VERSION" -v tsha="$TAR_SHA" -v msha="$MODEL_SHA" -v dl="$DL" -v tname="$TARBALL_NAME" '
-  /^  resource "model-g270-v2" do/ { inres = 1 }
+  /^  resource "model-g270-v4" do/ { inres = 1 }
   inres && /^  end/ { inres = 0 }
   /^  url "/ && !inres     { print "  url \"" dl "/v" ver "/" tname "\""; next }
   /^  version "/           { print "  version \"" ver "\""; next }

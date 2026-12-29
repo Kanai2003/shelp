@@ -297,6 +297,13 @@ fn render(b: u64, sign: &str, os: &str) -> String {
     if sign.is_empty() {
         return format!("-size {b}c"); // `-size 1G` is "up to 1G" for GNU find
     }
+    // BusyBox find knows no M and G, and counts in bytes: nothing is rounded.
+    if os == "alpine" {
+        return match b % K {
+            0 => format!("-size {sign}{}k", b / K),
+            _ => format!("-size {sign}{b}c"),
+        };
+    }
     let units = [(G, 'G', M, 'M'), (M, 'M', K, 'k'), (K, 'k', 1, 'c')];
     for (size, letter, below, small) in units {
         let n = b / size;
@@ -332,15 +339,15 @@ fn slots(command: &str, os: &str) -> Vec<Slot> {
     });
     re.captures_iter(command)
         .map(|c| {
-            let mac = os == "macos";
+            let (mac, busybox) = (os == "macos", os == "alpine");
             let unit = match &c[3] {
                 "" => Some(512),
                 "b" if !mac => Some(512),
                 "c" => Some(1),
                 "w" if !mac => Some(2),
                 "k" => Some(K),
-                "M" => Some(M),
-                "G" => Some(G),
+                "M" if !busybox => Some(M),
+                "G" if !busybox => Some(G),
                 "T" if mac => Some(T),
                 _ => None,
             };
@@ -352,7 +359,11 @@ fn slots(command: &str, os: &str) -> Vec<Slot> {
                 end: all.end(),
                 sign: c[1].to_string(),
                 bytes: n.zip(unit).and_then(|(n, u)| n.checked_mul(u)),
-                coarse: !mac && &c[1] == "-" && n.is_some_and(|n| n < COARSE) && unit > Some(1),
+                coarse: !mac
+                    && !busybox
+                    && &c[1] == "-"
+                    && n.is_some_and(|n| n < COARSE)
+                    && unit > Some(1),
             }
         })
         .collect()
@@ -394,6 +405,18 @@ pub fn correct(
     let plain = finds == 1 && !has(&[" ! ", " -not ", " -o ", " -or ", "\\(", " , "]);
 
     let (new, old) = match &goal {
+        // Only another way to write the same size: `+1G` is `+1048576k`.
+        Goal::None if os == "alpine" && slots.iter().any(|s| s.bytes.is_none()) => {
+            let (from, to) = (command.clone(), in_k(command));
+            *command = to;
+            let bad = self::slots(command, os)
+                .into_iter()
+                .find(|s| s.bytes.is_none());
+            return bad.map(|_| {
+                *command = from;
+                "find may not accept this size".to_string()
+            });
+        }
         Goal::None => {
             let bad = slots.iter().find(|s| s.bytes.is_none())?;
             return Some(format!(
@@ -462,6 +485,19 @@ pub fn correct(
     *explanation = reword(explanation, &goal, old);
     *command = new;
     None
+}
+
+/// `-size +10M` and `-size -1G` in the largest unit BusyBox find has.
+fn in_k(command: &str) -> String {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re =
+        RE.get_or_init(|| Regex::new(r"(-size\s+[+-]?)(\d{1,9})([MG])\b").expect("unit pattern"));
+    re.replace_all(command, |c: &regex::Captures| {
+        let unit = if &c[3] == "G" { M } else { K };
+        let n = c[2].parse::<u64>().expect("digits") * unit;
+        format!("{}{n}k", &c[1])
+    })
+    .into_owned()
 }
 
 fn splice(command: &str, slot: &Slot, value: &str) -> Option<String> {
@@ -543,6 +579,45 @@ fn reword(explanation: &str, goal: &Goal, old: Option<&Slot>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn busybox_find_has_no_m_or_g() {
+        let fixed = |request: &str, command: &str| {
+            let (mut c, mut e) = (command.to_string(), String::new());
+            let warning = correct(request, "alpine", &mut c, &mut e);
+            assert_eq!(warning, None, "{c}");
+            c
+        };
+        for (request, command, want) in [
+            (
+                "files bigger than 1gb",
+                "find . -type f -size +1048576k",
+                "find . -type f -size +1048576k",
+            ),
+            (
+                "files bigger than 1gb",
+                "find . -type f -size +100M",
+                "find . -type f -size +1048576k",
+            ),
+            (
+                "files smaller than 5mb",
+                "find . -type f -size -5120k",
+                "find . -type f -size -5120k",
+            ),
+            (
+                "files over 1.5mb",
+                "find . -type f",
+                "find . -type f -size +1536k",
+            ),
+            (
+                "find the big files",
+                "find / -type f -size +100M",
+                "find / -type f -size +102400k",
+            ),
+        ] {
+            assert_eq!(fixed(request, command), want, "{request}");
+        }
+    }
 
     /// (command, warning) after the correction; the explanation is checked separately.
     fn fix(os: &str, request: &str, command: &str) -> (String, Option<String>) {

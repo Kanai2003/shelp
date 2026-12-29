@@ -49,13 +49,13 @@ struct Cli {
     #[arg(value_name = "REQUEST")]
     request: Vec<String>,
 
-    /// Model: g270-v2 (default), g270 or s135.
+    /// Model: g270-v4 (default), s135, g270-v2 or g270.
     #[arg(long, short = 'm')]
     model: Option<String>,
-    /// Target OS: debian or macos (default: this machine).
+    /// Target system: debian, arch, fedora, opensuse, alpine, linux or macos (default: this machine).
     #[arg(long)]
     os: Option<String>,
-    /// Target shell: bash or zsh (default: detected).
+    /// Target shell: bash, zsh or ash (default: detected).
     #[arg(long, overrides_with = "shell")] // the shell hook passes one too; the last wins
     shell: Option<String>,
     /// Print the answer as JSON.
@@ -273,13 +273,13 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
     let model = resolve_model(cli.model, &cfg)?;
     let os = match cli.os.or(cfg.os.clone()) {
         Some(o) => detect::normalize_os(&o)
-            .ok_or_else(|| anyhow::anyhow!("unknown os {o:?} (supported: debian, macos)"))?,
+            .ok_or_else(|| anyhow::anyhow!("unknown os {o:?} (supported: {})", detect::OS_NAMES))?,
         None => detect::os(),
     };
     let shell = match cli.shell.or(cfg.shell.clone()) {
         Some(s) => detect::normalize_shell(&s)
-            .ok_or_else(|| anyhow::anyhow!("unknown shell {s:?} (supported: bash, zsh)"))?,
-        None => detect::shell(),
+            .ok_or_else(|| anyhow::anyhow!("unknown shell {s:?} (supported: bash, zsh, ash)"))?,
+        None => detect::shell(os),
     };
     let idle_timeout = resolve_idle_timeout(&cfg)?;
 
@@ -305,6 +305,7 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
             ..Default::default()
         },
         None => {
+            let (os, shell) = model.names(os, shell);
             let req = Request::Ask {
                 model: model.key.to_string(),
                 os: os.to_string(),
@@ -334,6 +335,12 @@ fn ask(cli: Cli) -> anyhow::Result<ExitCode> {
     } else {
         None
     };
+    if resp.source == "model" {
+        check::fit_group(&mut resp.command, os);
+    }
+    if resp.source == "model" && os == detect::os() {
+        check::fit_admin(&mut resp.command, check::on_path);
+    }
     guard::apply(&mut resp);
     let gives_command = !resp.command.is_empty() && resp.safety != "blocked";
     if resp.source == "model" && gives_command {

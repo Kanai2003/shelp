@@ -3,9 +3,9 @@
 Everything needed to fine-tune the shelp models on a free cloud GPU, and then run them in
 Ollama on your laptop.
 
-> **v2 (current):** LoRA instead of a full fine-tune, early stopping on held-out task
-> families, a small general-chat mix, and Kaggle *version runs* started from the command
-> line: `training/kaggle/run_v2.sh g270`. Read **[guide 08](guides/08-v2-lora-version-runs.md)**.
+> **v4 (current, app 0.3.0):** one full fine-tune on the v2 and v3 datasets together. Read
+> **[notebooks/v4](notebooks/v4/README.md)**. v2 was a LoRA run with early stopping on held-out
+> task families, started as Kaggle *version runs*: **[guide 08](guides/08-v2-lora-version-runs.md)**.
 > Guides 01–07 below describe the v1 click-through flow (still valid for accounts, Ollama
 > and troubleshooting).
 
@@ -62,7 +62,8 @@ training/
 │   ├── shelp_g270_train.ipynb
 │   ├── v2/                        v2 LoRA notebooks: shelp_{g270,s135,q500}_v2_train.ipynb (guide 08),
 │                                    shelp_g270_lora_v2.{py,ipynb} for shelp-dataset-v2 (guide 09)
-│   └── v3/                        shelp_g270_lora_v3.{py,ipynb} for shelp-dataset-v3, scores per system (guide 10)
+│   ├── v3/                        shelp_g270_lora_v3.{py,ipynb} for shelp-dataset-v3, scores per system (guide 10)
+│   └── v4/                        shelp_g270_train_v4.ipynb and its sources: v2 and v3 data together, the default model since 0.3.0
 ├── kaggle/                        v2 CLI flow
 │   ├── run_v2.sh                  dataset create/version → kernels push → poll → kernels output
 │   ├── dataset-metadata.json      template for <user>/shelp-data-v2 (private)

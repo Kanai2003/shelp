@@ -11,6 +11,7 @@ use std::collections::HashSet;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -31,7 +32,7 @@ impl Report {
 pub struct Options<'a> {
     /// Check programs against $PATH (the answer is for this machine).
     pub path: bool,
-    /// Shell to syntax-check with ("bash" | "zsh"); None skips the check.
+    /// Shell to syntax-check with ("bash" | "zsh" | "ash"); None skips the check.
     pub shell: Option<&'a str>,
 }
 
@@ -80,7 +81,7 @@ pub fn check(command: &str, opts: &Options) -> Report {
 
 fn syntax_error(shell: &str, command: &str) -> Option<String> {
     let bin = match shell {
-        "bash" | "zsh" => find_in_path(shell)?,
+        "bash" | "zsh" | "ash" => find_in_path(shell)?,
         _ => return None,
     };
     let mut child = Command::new(bin)
@@ -582,8 +583,36 @@ fn is_executable(p: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn on_path(prog: &str) -> bool {
+pub fn on_path(prog: &str) -> bool {
     find_in_path(prog).is_some()
+}
+
+/// The group for admins is `sudo` on Debian and `wheel` on the other Linux systems.
+pub fn fit_group(command: &mut String, os: &str) {
+    if matches!(os, "arch" | "fedora" | "opensuse" | "alpine") {
+        *command = command.replace("usermod -aG sudo ", "usermod -aG wheel ");
+    }
+}
+
+/// `sudo` and `doas` do the same for the commands shelp gives: use the one this system has.
+/// Only where they start a command without options, which the two write differently.
+pub fn fit_admin(command: &mut String, has: impl Fn(&str) -> bool) {
+    let (from, to) = match (command.contains("sudo "), command.contains("doas ")) {
+        (true, false) => ("sudo", "doas"),
+        (false, true) => ("doas", "sudo"),
+        _ => return,
+    };
+    if has(from) || !has(to) {
+        return;
+    }
+    static RE: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        fancy_regex::Regex::new(r"(?<![^\s;&|(])(sudo|doas)(?= +[\w./~])").expect("admin pattern")
+    });
+    // Quoted text can be anything, as in `echo 'sudo is missing'`.
+    if !command.contains(['\'', '"']) && !command.contains(&format!("{from} -")) {
+        *command = re.replace_all(command, to).into_owned();
+    }
 }
 
 // ---------------------------------------------------------------- flag tables
@@ -1663,6 +1692,41 @@ fn check_find(args: &[String]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admin_group() {
+        let fit = |command: &str, os: &str| {
+            let mut c = command.to_string();
+            fit_group(&mut c, os);
+            c
+        };
+        let c = "sudo usermod -aG sudo sam";
+        assert_eq!(fit(c, "fedora"), "sudo usermod -aG wheel sam");
+        assert_eq!(fit(c, "debian"), c);
+        assert_eq!(
+            fit("sudo usermod -aG docker sam", "arch"),
+            "sudo usermod -aG docker sam"
+        );
+    }
+
+    #[test]
+    fn sudo_or_doas() {
+        let fit = |command: &str, installed: &str| {
+            let mut c = command.to_string();
+            fit_admin(&mut c, |p| p == installed);
+            c
+        };
+        assert_eq!(fit("doas apk add htop", "sudo"), "sudo apk add htop");
+        assert_eq!(fit("doas apk add htop", "doas"), "doas apk add htop");
+        assert_eq!(fit("doas apk add htop", ""), "doas apk add htop");
+        assert_eq!(
+            fit("sudo apt update && sudo apt upgrade", "doas"),
+            "doas apt update && doas apt upgrade"
+        );
+        assert_eq!(fit("sudo -u www ls", "doas"), "sudo -u www ls");
+        assert_eq!(fit("echo 'use sudo ls'", "doas"), "echo 'use sudo ls'");
+        assert_eq!(fit("man sudo ", "doas"), "man sudo ");
+    }
 
     fn progs(s: &str) -> Vec<String> {
         simple_commands(s)

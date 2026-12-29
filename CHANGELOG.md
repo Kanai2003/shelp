@@ -5,10 +5,54 @@ All notable changes to shelp are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30 (preview)
+
+### New: Arch, Fedora, openSUSE and Alpine
+- shelp finds out which Linux you use (`ID` and `ID_LIKE` in `/etc/os-release`) and answers for it:
+  `shelp install htop` gives `pacman`, `dnf`, `zypper` or `apk` where 0.2 gave `apt` on every Linux.
+- `--os` and `os` in the config take `arch`, `fedora`, `opensuse`, `alpine` and `linux` too, and the names
+  of many distributions (`ubuntu`, `manjaro`, `rocky`). `--shell` takes `ash`.
+- The built-in table of checked commands covers all of these systems and is much larger: the hand-written
+  tasks of shelp-dataset-v3, about 950 per system. Common requests get an instant answer without the model.
+  Debian and macOS keep all the entries they had.
+- "install docker" and other names whose package is called something else on your system go to the model,
+  where the table used to repeat the name.
+- On Alpine, file sizes are written the way its `find` accepts them (`-size +1048576k`).
+- `doas` in an answer becomes `sudo`, or the other way round, when only one of them is installed.
+- "give sam admin rights" uses the group `wheel` where the system has no `sudo` group.
+
+### New model: shelp:g270-v4
+- The new default, trained on the v2 and v3 datasets together. On 422 everyday requests that
+  neither dataset has, it gives the right command 76% of the time, where g270-v2 gives it 44% of the time. On v2's
+  own tests it is 37% to 24%. Wrong answers that are risky commands fell by two thirds. It still makes mistakes:
+  read every command before you run it.
+  See [docs/EVALUATION.md](docs/EVALUATION.md).
+- `g270-v2` stays available with `--model g270-v2`. If your config says `model = "g270-v2"`, shelp keeps
+  using it. An upgrade does not remove the old model file: see
+  [docs/INSTALL.md](docs/INSTALL.md#install-with-a-specific-model).
+
+### Safety
+- Commands of the new systems' tools are labelled `confirm` when they change something: `yay`, `paru`,
+  `dnf`, `zypper`, `apk`, `flatpak`, `rc-service`, `nmcli`, `firewall-cmd`, `restorecon`, `mkinitcpio`,
+  `snapper` and more. Also `ln -sf` and `tee` over a file, and more disk and account tools on macOS.
+- "bring the compose stack down but don't lose the volumes" with an answer that would delete them
+  (`docker compose down -v`) now gets the CAREFUL warning. The same goes for changes and other data you ask to keep.
+
+### Fixed
+- "replace http://a.com with http://b.com in notes.txt" no longer gives a `sed` command that the slashes break.
+- "run ./backup.sh" gives `./backup.sh`, not `././backup.sh`.
+- After an upgrade, the background process of the older version could answer "unknown model" for up to
+  five minutes. shelp now replaces it.
+
+### Packaging
+- `install.sh` works on Linux without `apt` and `dpkg-deb`, such as Arch, Fedora and openSUSE: it needs only
+  `tar` and `xz`. On Alpine (musl) it says that shelp has to be built from source.
+
 ### Models and data
 - shelp-dataset-v3 pipeline (`dataset/v3/`): 300,000 training rows for Debian/Ubuntu, Arch, Fedora/RHEL,
   openSUSE, Alpine and macOS, with test files per system, a Kaggle notebook (`training/notebooks/v3/`)
-  and guide 10. No model is trained on it yet, and the app does not use it.
+  and guide 10.
+- `training/notebooks/v4/`: the notebook that trained g270-v4.
 - `dataset/` has one folder per version: v1 moved from `dataset/` to `dataset/v1/`, and the local v2 bundle
   belongs in `dataset/v2/shelp-dataset-v2/`. Generated files need moving once: see `dataset/README.md`.
 
