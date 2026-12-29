@@ -2,15 +2,16 @@
 # Download the shelp model files (GGUF) from Hugging Face (https://huggingface.co/Kanai2003/shelp)
 # and verify them.
 #
-#   models/download.sh                    # shelp-g270-v2.gguf (default model) -> ~/.local/share/shelp/models/
+#   models/download.sh                    # shelp-g270-v4.gguf (default model) -> ~/.local/share/shelp/models/
 #   models/download.sh s135               # shelp-s135.gguf
+#   models/download.sh g270-v2            # shelp-g270-v2.gguf, the default of shelp 0.2
 #   models/download.sh g270               # shelp-g270.gguf (v1)
-#   models/download.sh all --dest DIR     # all three, into DIR
+#   models/download.sh all --dest DIR     # all four, into DIR
 #   models/download.sh all --for-ollama   # into models/<slug>/<slug>.gguf next to the Modelfiles,
 #                                         # then: cd models/shelp-g270 && ollama create shelp:g270 -f Modelfile
 #
 # Options:
-#   g270-v2 | g270 | s135 | all   which model (default: g270-v2, the app's default)
+#   g270-v4 | g270-v2 | g270 | s135 | all   which model (default: g270-v4, the app's default)
 #   --dest DIR          where to put the files (default: ~/.local/share/shelp/models,
 #                       one of the folders the shelp app searches)
 #   --for-ollama        put each file in this script's folder as <slug>/<slug>.gguf,
@@ -31,7 +32,7 @@ set -eu
 BASE_URL="${SHELP_MODELS_BASE_URL:-https://huggingface.co/Kanai2003/shelp/resolve/main}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-WHICH=g270-v2
+WHICH=g270-v4
 DEST="$HOME/.local/share/shelp/models"
 FOR_OLLAMA=0
 
@@ -42,7 +43,7 @@ usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' 
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    g270-v2|g270|s135|all) WHICH="$1" ;;
+    g270-v4|g270-v2|g270|s135|all) WHICH="$1" ;;
     --dest) [ $# -ge 2 ] || die "--dest needs a folder"; DEST="$2"; shift ;;
     --dest=*) DEST="${1#--dest=}" ;;
     --for-ollama) FOR_OLLAMA=1 ;;
@@ -85,7 +86,7 @@ expected_sum() {  # $1 = file name; prints the hash listed in SHA256SUMS ("<hash
   awk -v f="$1" '{ n = $2; sub(/^\*/, "", n); if (n == f) { print $1; exit } }' "$SUMS"
 }
 
-get() {  # $1 = key (g270-v2 / g270 / s135)
+get() {  # $1 = key (g270-v4 / g270-v2 / g270 / s135)
   slug="shelp-$1"
   name="$slug.gguf"
   want=$(expected_sum "$name")
@@ -112,7 +113,7 @@ get() {  # $1 = key (g270-v2 / g270 / s135)
 }
 
 case "$WHICH" in
-  all) get g270-v2; get g270; get s135 ;;
+  all) get g270-v4; get g270-v2; get g270; get s135 ;;
   *) get "$WHICH" ;;
 esac
 

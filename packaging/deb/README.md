@@ -5,10 +5,10 @@ Three packages, built with plain `dpkg-deb` (no `debian/` source tree, no root):
 | asset (in `dist/`, = release asset name) | package | arch | contents |
 |---|---|---|---|
 | `shelp_amd64.deb`, `shelp_arm64.deb` | `shelp` | amd64 / arm64 | `/usr/bin/shelp` (stripped), man page, `/usr/share/doc/shelp/{copyright, README, THIRD_PARTY_LICENSES.md.gz, changelog.Debian.gz}` |
-| `shelp-model-g270-v2_all.deb` | `shelp-model-g270-v2` | all | `/usr/share/shelp/models/shelp-g270-v2.gguf` (default model, Gemma 3 270M LoRA fine-tune, ~290 MB), `/usr/share/doc/shelp-model-g270-v2/{copyright, NOTICE, README, changelog.Debian.gz}` |
+| `shelp-model-g270-v4_all.deb` | `shelp-model-g270-v4` | all | `/usr/share/shelp/models/shelp-g270-v4.gguf` (default model, Gemma 3 270M fine-tune, ~290 MB), `/usr/share/doc/shelp-model-g270-v4/{copyright, NOTICE, README, changelog.Debian.gz}` |
 | `shelp-model-s135_all.deb` | `shelp-model-s135` | all | `/usr/share/shelp/models/shelp-s135.gguf` (SmolLM2 135M fine-tune, ~145 MB), `/usr/share/doc/shelp-model-s135/{copyright, NOTICE, README, changelog.Debian.gz}` |
 
-`shelp` has `Depends: <libc6/libgcc-s1/libstdc++6 from dpkg-shlibdeps>, shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135`
+`shelp` has `Depends: <libc6/libgcc-s1/libstdc++6 from dpkg-shlibdeps>, shelp-model-g270-v4 | shelp-model-g270-v2 | shelp-model-g270 | shelp-model-s135`
 and `Suggests: shelp-model-s135`. The model packages have `Enhances: shelp`.
 There are no maintainer scripts: nothing is downloaded at install time and no
 system service exists. The daemon is per user (socket in the user's runtime
@@ -17,7 +17,7 @@ has to stop anything.
 
 Version is `<app version>-1` (upstream `--version`, Debian `--revision`). Models and the
 app are a preview. `shelp-model-g270` (v1 Gemma model) can still be built with
-`build-model-deb.sh --model g270`, but releases ship g270-v2 and s135.
+`build-model-deb.sh --model g270`, but releases ship g270-v4 and s135.
 
 ## Install / uninstall (end users)
 
@@ -25,38 +25,38 @@ Supported: Ubuntu 22.04 or newer, Debian 12 or newer (amd64, arm64).
 
 ```sh
 curl -LO https://github.com/Kanai2003/shelp/releases/latest/download/shelp_amd64.deb
-curl -LO https://github.com/Kanai2003/shelp/releases/latest/download/shelp-model-g270-v2_all.deb
-sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb
+curl -LO https://github.com/Kanai2003/shelp/releases/latest/download/shelp-model-g270-v4_all.deb
+sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v4_all.deb
 ```
 
 Both files go in **one** `apt install` command: `shelp` depends on a model
 package, and apt cannot resolve a `Depends` from a sibling `.deb` file that is
 not part of the same transaction (there is no apt repository yet). Installing
 `shelp_amd64.deb` alone fails with an unmet dependency. Use
-`shelp-model-s135_all.deb` instead of (or in addition to) g270-v2 for the smaller
+`shelp-model-s135_all.deb` instead of (or in addition to) g270-v4 for the smaller
 model. `packaging/install.sh` does all of this for you.
 
 ```sh
-sudo apt remove shelp shelp-model-g270-v2   # add shelp-model-s135 if installed
+sudo apt remove shelp shelp-model-g270-v4   # add shelp-model-s135 if installed
 ```
 
 ## Building
 
 ```sh
-# 1. models -> dist/models/{shelp-g270-v2.gguf, shelp-s135.gguf, SHA256SUMS}
+# 1. models -> dist/models/{shelp-g270-v4.gguf, shelp-s135.gguf, SHA256SUMS}
 packaging/stage-models.sh                # local files first, else Hugging Face
 packaging/stage-models.sh --download     # CI: release assets only, verified against SHA256SUMS
-packaging/stage-models.sh --from-dir DIR # DIR/shelp-g270-v2.gguf, DIR/shelp-s135.gguf
+packaging/stage-models.sh --from-dir DIR # DIR/shelp-g270-v4.gguf, DIR/shelp-s135.gguf
 
 # 2. packages (for a release, build the binary with packaging/linux/build-in-docker.sh
 #    -> dist/linux-<arch>/shelp, so it only needs glibc 2.34+)
 packaging/deb/build-deb.sh --binary app/target/release/shelp --arch amd64     # -> dist/shelp_amd64.deb
 packaging/deb/build-deb.sh --binary target/aarch64-unknown-linux-gnu/release/shelp --arch arm64
-packaging/deb/build-model-deb.sh --model g270 --gguf dist/models/shelp-g270-v2.gguf
+packaging/deb/build-model-deb.sh --model g270 --gguf dist/models/shelp-g270-v4.gguf
 packaging/deb/build-model-deb.sh --model s135 --gguf dist/models/shelp-s135.gguf
 
 # 3. structural checks (CI); runs lintian too if installed
-packaging/deb/test-debs.sh [--dir dist] [--require shelp_amd64.deb,shelp-model-g270-v2_all.deb]
+packaging/deb/test-debs.sh [--dir dist] [--require shelp_amd64.deb,shelp-model-g270-v4_all.deb]
 
 # all of the above for the host arch
 packaging/build-all-linux.sh
@@ -67,7 +67,7 @@ Common options: `--version 0.1.0`, `--revision 1`, `--out dist`.
 ~30 s for g270 on 12 cores, saves ~10%).
 
 Notes:
-- `stage-models.sh` looks in `models/v2/` (g270-v2: `shelp-g270-v2-q8_0.gguf`),
+- `stage-models.sh` looks in `models/v4/` (g270-v4: `shelp-g270-v4-q8_0.gguf`), `models/v2/` (g270-v2),
   `models/shelp-*/` and `dataset/models/shelp-*/`, else downloads from the
   Hugging Face (huggingface.co/Kanai2003/shelp). For g270 (v1) it only ever uses `shelp-g270-fixed.gguf`
   locally; the local `shelp-g270.gguf` has a broken tokenizer. Files are
@@ -97,7 +97,7 @@ reference `/usr/share/common-licenses/Apache-2.0`. Shared third-party texts live
 `GEMMA_NOTICE.txt`, `GEMMA_TERMS_OF_USE.txt`, `GEMMA_PROHIBITED_USE_POLICY.txt`,
 `SMOLLM2_LICENSE.txt` (Apache-2.0 + modification notice).
 
-The g270-v2 (and g270) package meets the Gemma Terms of Use redistribution conditions
+The g270-v4 (and g270) package meets the Gemma Terms of Use redistribution conditions
 (section 3.1): the `NOTICE` file carries the required "Gemma is provided under
 and subject to the Gemma Terms of Use..." line and the modification notice;
 `copyright` contains the full Gemma Terms of Use and the Prohibited Use Policy
@@ -140,7 +140,7 @@ Steps with reprepro:
      | sudo tee /etc/apt/keyrings/shelp-archive-keyring.gpg >/dev/null
    echo "deb [signed-by=/etc/apt/keyrings/shelp-archive-keyring.gpg] https://kanai2003.github.io/apt stable main" \
      | sudo tee /etc/apt/sources.list.d/shelp.list
-   sudo apt update && sudo apt install shelp     # pulls shelp-model-g270-v2 automatically
+   sudo apt update && sudo apt install shelp     # pulls shelp-model-g270-v4 automatically
    ```
 
 aptly works the same way (`aptly repo add`, `aptly publish`).

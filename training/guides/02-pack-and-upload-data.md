@@ -1,6 +1,6 @@
 # 02 · Pack and upload the data
 
-The notebook needs the per-model training files from `dataset/data/variants/`. You pack
+The notebook needs the per-model training files from `dataset/v1/data/variants/`. You pack
 them into one small zip (about 1.5 MB) and upload it to Kaggle once. You only upload it
 again when the dataset changes.
 
@@ -9,7 +9,7 @@ again when the dataset changes.
 In a terminal, from the repository root (`SHELP/`):
 
 ```bash
-cd dataset
+cd dataset/v1
 python3 build.py && python3 validate.py && python3 prepare.py && python3 make_variants.py
 cd ..
 python3 training/scripts/pack_dataset.py
@@ -71,7 +71,7 @@ and the other way round. Both are in one zip so you upload once.
 | `valid.jsonl` | examples held back to measure *Validation Loss* during training and to pick the best checkpoint | **yes**: cells 9 and 10 |
 | `test.jsonl` | the final exam, never seen in training, in chat format | **lightly**, cell 12: it's loaded with the others, and its order is cross-checked against `rows/test.jsonl` so answers can't be matched to the wrong expected row |
 | `rows/test.jsonl` | the same 280 test examples as plain fields (see below) | **yes**, cell 12: this is what the model's answers are scored against |
-| `rows/valid.jsonl` | the 205 validation examples as plain fields | **no**: packed so you can score the valid split too (in cell 12, change both `"test"`s, `rows/test.jsonl` and `ds["test"]`, to `valid`), and to keep the folder identical to `dataset/data/variants/` on your laptop |
+| `rows/valid.jsonl` | the 205 validation examples as plain fields | **no**: packed so you can score the valid split too (in cell 12, change both `"test"`s, `rows/test.jsonl` and `ds["test"]`, to `valid`), and to keep the folder identical to `dataset/v1/data/variants/` on your laptop |
 
 **Why the `rows/` folder exists (two shapes of the same examples)**
 

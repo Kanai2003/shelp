@@ -1,7 +1,7 @@
 //! The exact text layout the models were trained on.
 //!
 //! Mirrors `training/prompt_format.py` and the chat layout in
-//! `dataset/make_variants.py`. Any change here must be made there too, or the
+//! `dataset/v1/make_variants.py`. Any change here must be made there too, or the
 //! model sees a prompt it was never taught.
 
 /// Training system prompt, byte for byte.

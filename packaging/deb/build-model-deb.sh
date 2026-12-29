@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a model .deb (Architecture: all).
 #
-#   packaging/deb/build-model-deb.sh --model g270-v2|g270|s135 --gguf <path> \
+#   packaging/deb/build-model-deb.sh --model g270-v4|g270|s135 --gguf <path> \
 #       [--version <app/Cargo.toml version>] [--revision 1] [--out dist] [--compress xz|gzip|none]
 #
 # Output: <out>/shelp-model-<model>_all.deb  (stable release asset name)
@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$MODEL" in g270-v2|g270|s135) ;; *) die "--model must be g270-v2, g270 or s135" ;; esac
+case "$MODEL" in g270-v4|g270-v2|g270|s135) ;; *) die "--model must be g270-v4, g270-v2, g270 or s135" ;; esac
 [ -n "$GGUF" ] && [ -f "$GGUF" ] || die "--gguf file not found: ${GGUF:-<unset>}"
 [ "$(head -c4 "$GGUF")" = "GGUF" ] || die "$GGUF is not a GGUF file"
 case "$COMPRESS" in xz|gzip|none) ;; *) die "--compress must be xz, gzip or none" ;; esac
@@ -64,12 +64,18 @@ SHA="$(sha256sum "$GGUF" | cut -d' ' -f1)"
 
 indent() { sed -e 's/^[[:space:]]*$/./' -e 's/^/ /' "$1"; }
 
-if [ "$MODEL" = g270-v2 ] || [ "$MODEL" = g270 ]; then
+if [ "$MODEL" != s135 ]; then
   BASE="google/gemma-3-270m-it (Gemma 3, 270M parameters)"
-  if [ "$MODEL" = g270-v2 ]; then
-    SHORT="Gemma 3 270M LoRA fine-tune (v2), default model for shelp (preview)"
+  if [ "$MODEL" = g270-v4 ]; then
+    SHORT="Gemma 3 270M fine-tune (v4), default model for shelp (preview)"
+    MODNOTE="shelp-g270-v4 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors (full fine-tune on shelp-dataset-v2 and shelp-dataset-v3, converted to GGUF Q8_0)"
+    LONG=" This package contains shelp-g270-v4, the default model used by shelp: a
+ fine-tune of Google's gemma-3-270m-it for Debian, Arch, Fedora, openSUSE,
+ Alpine and macOS, quantized to GGUF Q8_0. It is a preview (v4) model."
+  elif [ "$MODEL" = g270-v2 ]; then
+    SHORT="Gemma 3 270M LoRA fine-tune (v2), optional model for shelp (preview)"
     MODNOTE="shelp-g270-v2 is a fine-tuned derivative of google/gemma-3-270m-it, modified by the shelp authors (LoRA fine-tune on shelp-dataset-v2, merged into the weights, converted to GGUF Q8_0)"
-    LONG=" This package contains shelp-g270-v2, the default model used by shelp: a
+    LONG=" This package contains shelp-g270-v2, the default model of shelp 0.2: a
  LoRA fine-tune of Google's gemma-3-270m-it, quantized to GGUF Q8_0.
  It is a preview (v2) model."
   else
@@ -84,9 +90,9 @@ if [ "$MODEL" = g270-v2 ] || [ "$MODEL" = g270 ]; then
  Gemma is provided under and subject to the Gemma Terms of Use found at
  ai.google.dev/gemma/terms. Use is subject to the Gemma Prohibited Use Policy;
  see /usr/share/doc/$PKG/copyright."
-  # GEMMA_NOTICE.txt is written for shelp-g270-v2 (the default model); adapt the
+  # GEMMA_NOTICE.txt is written for shelp-g270-v4 (the default model); adapt the
   # model name and the modification note for other Gemma models.
-  sed -e "s/shelp-g270-v2/shelp-$MODEL/g" \
+  sed -e "s/shelp-g270-v4/shelp-$MODEL/g" \
       -e "s|^shelp-$MODEL is a fine-tuned derivative of .*|$MODNOTE|" \
       "$LICENSES/GEMMA_NOTICE.txt" > "$DOC/NOTICE"
   chmod 0644 "$DOC/NOTICE"

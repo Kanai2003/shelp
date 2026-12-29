@@ -4,7 +4,7 @@
 #
 #   training/scripts/fetch_from_kaggle.sh data  [--dataset OWNER/SLUG]
 #       Downloads the packed dataset (default $KAGGLE_USERNAME/shelp-data) and unzips it into
-#       dataset/data/kaggle/<slug>/ (same layout as training/upload/shelp-data.zip:
+#       dataset/v1/data/kaggle/<slug>/ (same layout as training/upload/shelp-data.zip:
 #       shelp_data_manifest.json, prompt_format.py, variants/<model>/...).
 #
 #   training/scripts/fetch_from_kaggle.sh model g270|s135 --kernel OWNER/KERNEL
@@ -37,7 +37,7 @@ case "$cmd" in
     DATASET="${KAGGLE_USERNAME:+$KAGGLE_USERNAME/}shelp-data"
     while [ $# -gt 0 ]; do case "$1" in --dataset) DATASET="$2"; shift 2 ;; *) die "unknown argument: $1" ;; esac; done
     case "$DATASET" in */*) ;; *) die "give --dataset OWNER/SLUG (or set KAGGLE_USERNAME)" ;; esac
-    OUT="$REPO/dataset/data/kaggle/${DATASET#*/}"
+    OUT="$REPO/dataset/v1/data/kaggle/${DATASET#*/}"
     mkdir -p "$OUT"
     "$KAGGLE" datasets download -d "$DATASET" -p "$OUT" --unzip
     # The dataset holds shelp-data*.zip; Kaggle may hand it back still zipped.

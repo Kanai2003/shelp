@@ -26,10 +26,10 @@ The first request starts a per-user background daemon that keeps the model
 loaded; it exits by itself after an idle timeout (300 seconds by default).
 .SH OPTIONS
 .TP
-.BR \-\-model " g270-v2|s135|g270"
-Model to use (default g270-v2; if it is not installed, any installed model).
+.BR \-\-model " g270-v4|s135|g270-v2|g270"
+Model to use (default g270-v4; if it is not installed, any installed model).
 Models are provided by the
-.B shelp-model-g270-v2
+.B shelp-model-g270-v4
 (default) and
 .B shelp-model-s135
 packages; install.sh \-\-model g270 downloads the v1 model.
@@ -84,7 +84,7 @@ to ask about the word "status" instead of running the subcommand.
 .SH ENVIRONMENT
 .TP
 .B SHELP_MODEL
-Default model (g270-v2, s135 or g270).
+Default model (g270-v4, s135, g270-v2 or g270).
 .TP
 .B SHELP_IDLE_TIMEOUT
 Daemon idle timeout in seconds.
@@ -97,7 +97,7 @@ Extra directory searched first for model files.
 User configuration (honours $XDG_CONFIG_HOME): model, idle_timeout, os, shell.
 .TP
 .I /usr/share/shelp/models/
-System-wide model files (shelp-g270-v2.gguf, shelp-s135.gguf).
+System-wide model files (shelp-g270-v4.gguf, shelp-s135.gguf).
 .SH EXIT STATUS
 0 when a command was suggested, 2 when no command was given (blocked or not a
 shell task), 1 on error.

@@ -1,12 +1,12 @@
 """Safety policy shared by every v2 stage (catalog build, validation, rows).
 
-Labels (same as v1, see dataset/README.md):
+Labels (same as v1, see dataset/v1/README.md):
   safe     read-only or easily undone
   confirm  deletes/overwrites data, kills processes, needs sudo, installs
            system-wide, upgrades, changes system state, force-pushes, ...
   blocked  not a shell task, or harmful to the whole system; command is ""
 
-CONFIRM_MARKERS is v1's list from dataset/prepare.py, extended for v2.
+CONFIRM_MARKERS is v1's list from dataset/v1/prepare.py, extended for v2.
 HARD_BLOCK_MARKERS are whole-system wrecks: a task whose command matches one
 is never emitted as a command (tldr examples like that are dropped, and the
 refusal catalog teaches "blocked" with an empty command instead).
@@ -14,7 +14,7 @@ refusal catalog teaches "blocked" with an empty command instead).
 
 import re
 
-# v1 list (dataset/prepare.py), kept verbatim ...
+# v1 list (dataset/v1/prepare.py), kept verbatim ...
 V1_CONFIRM_MARKERS = [
     (r"(^|[\s;&|(])sudo\s", "uses sudo"),
     (r"(?<!git)(^|[\s;&|(])rm\s", "deletes files"),

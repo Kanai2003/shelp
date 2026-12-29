@@ -2,10 +2,10 @@
 """Write app/data/seed_catalog.jsonl: a small, hand-picked catalog in the v2 catalog format
 (dataset/v2/CONTRACT.md), used by build-lookup.py until dataset/v2/catalog/ exists.
 
-The tasks come from the curated v1 seeds (dataset/seeds/*.py): only the ids in KEEP below,
+The tasks come from the curated v1 seeds (dataset/v1/seeds/*.py): only the ids in KEEP below,
 which were reviewed by hand for being common and correct on Debian/Ubuntu (bash) and macOS (zsh).
 EXTRA adds wordings. Everything is marked common=true, verified="manual".
-Build time only; standard library + the repo's dataset/seeds package.
+Build time only; standard library + the repo's dataset/v1/seeds package.
 
 Usage: app/scripts/make-seed-catalog.py [--out app/data/seed_catalog.jsonl]
        app/scripts/make-seed-catalog.py --include-uncommon --out /tmp/all.jsonl
@@ -21,7 +21,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
 REPO = APP.parent
-sys.path[:0] = [str(REPO / "dataset"), str(REPO / "training")]
+sys.path[:0] = [str(REPO / "dataset" / "v1"), str(REPO / "training")]
 from seeds import ALL_TASKS  # noqa: E402
 from seeds.common import POOLS  # noqa: E402
 

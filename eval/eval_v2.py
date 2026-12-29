@@ -12,7 +12,7 @@
     #          --exec (Docker execution check, slow)  --workers N  --run-name NAME
 
 Rows: dataset/v2/data/final/rows/{valid,test}.jsonl ({task_id, family, os, shell, request, command,
-alternatives, safety, explanation, category, common}). v1 rows (dataset/data/final/rows) also work.
+alternatives, safety, explanation, category, common}). v1 rows (dataset/v1/data/final/rows) also work.
 
 Scores per row (see eval/README.md):
   format_ok      answer has command / valid safety / explanation (lookup answers: valid safety)

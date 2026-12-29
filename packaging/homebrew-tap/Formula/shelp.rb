@@ -14,16 +14,16 @@ class Shelp < Formula
   depends_on arch: :arm64
   depends_on :macos
 
-  # The default model shelp:g270-v2 (Gemma 3 270M LoRA fine-tune). Gemma Terms of Use apply to it.
-  resource "model-g270-v2" do
-    url "https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-g270-v2/shelp-g270-v2.gguf"
+  # The default model shelp:g270-v4 (Gemma 3 270M fine-tune). Gemma Terms of Use apply to it.
+  resource "model-g270-v4" do
+    url "https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-g270-v4/shelp-g270-v4.gguf"
     sha256 "c9823074a2cfe7e4300a1660577277521fba2e702408ccf18c9232ab04a521b9"
   end
 
   def install
     bin.install "bin/shelp"
-    resource("model-g270-v2").stage do
-      (share/"shelp/models").install "shelp-g270-v2.gguf"
+    resource("model-g270-v4").stage do
+      (share/"shelp/models").install "shelp-g270-v4.gguf"
     end
     doc.install Dir["share/doc/shelp/*"]
   end
@@ -38,7 +38,7 @@ class Shelp < Formula
 
       shelp and its models are a preview: always read a command before you run it.
 
-      The bundled model shelp-g270-v2 is a fine-tune of Gemma 3 270M.
+      The bundled model shelp-g270-v4 is a fine-tune of Gemma 3 270M.
       Gemma is provided under and subject to the Gemma Terms of Use
       found at ai.google.dev/gemma/terms
 
@@ -54,11 +54,11 @@ class Shelp < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/shelp --version")
-    model = share/"shelp/models/shelp-g270-v2.gguf"
+    model = share/"shelp/models/shelp-g270-v4.gguf"
     assert_path_exists model
     # `shelp models` lists each model with its path when installed; no inference here.
     output = shell_output("#{bin}/shelp models")
-    assert_match "g270-v2", output
+    assert_match "g270-v4", output
     assert_match model.realpath.to_s, output
   end
 end

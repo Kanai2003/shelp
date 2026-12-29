@@ -1,9 +1,9 @@
 # Installing shelp
 
-shelp v0.2.3 is a **preview**. It runs on:
+shelp v0.3.0 is a **preview**. It runs on:
 
-- **Linux:** Ubuntu 22.04 or newer, Debian 12 or newer (and other distributions with glibc
-  2.35 or newer), amd64 or arm64.
+- **Linux:** Ubuntu 22.04 or newer, Debian 12 or newer, and Arch, Fedora, openSUSE and others with
+  glibc 2.35 or newer, amd64 or arm64.
 - **macOS:** 13 or newer, Apple Silicon (arm64). Intel Macs are not supported yet.
 
 ## Quick install (recommended)
@@ -21,9 +21,9 @@ against `SHA256SUMS` before installing anything.
 | Your system | What the script does |
 |---|---|
 | **Debian / Ubuntu**, amd64 or arm64 | Downloads `shelp_<arch>.deb` and the model package, then asks before running `sudo apt install` with both (so `apt remove` uninstalls them later). |
-| **Other Linux** with `dpkg-deb`, amd64 or arm64 | Unpacks the same packages into `~/.local` (no sudo). |
+| **Arch, Fedora, openSUSE and other Linux** with glibc 2.35 or newer, amd64 or arm64 | Unpacks the same packages into `~/.local` (no sudo). Needs `tar` and `xz`. |
 | **macOS 13+ on Apple Silicon** | Installs the binary and the default model into `~/.local` (no sudo, no Gatekeeper prompt). |
-| Intel Mac, Windows, Linux without `apt` or `dpkg-deb` (for example Fedora or Arch without the `dpkg` package), Alpine (musl), 32-bit | Not supported yet: the script stops with a message and changes nothing. |
+| Intel Mac, Windows, Alpine (musl), 32-bit | No ready-made build yet: the script stops with a message and changes nothing. On Alpine you can [build it from source](#building-from-source). |
 
 It needs `curl` (or `wget`) and `sha256sum` (or `shasum`), which these systems already have.
 Run the same command to upgrade: a model that is already installed and up to date is not
@@ -77,7 +77,7 @@ are kept in git):
 |---|---|
 | `shelp_amd64.deb` | shelp for Debian/Ubuntu on x86-64 |
 | `shelp_arm64.deb` | shelp for Debian/Ubuntu on ARM64 |
-| `shelp-model-g270-v2_all.deb` | the default model, shelp:g270-v2 (~260 MB download); needed by either `shelp_*.deb` |
+| `shelp-model-g270-v4_all.deb` | the default model, shelp:g270-v4 (~260 MB download); needed by either `shelp_*.deb` |
 | `shelp-model-s135_all.deb` | optional smaller, faster model (~145 MB) |
 | `shelp-macos-arm64.pkg` | macOS installer: shelp plus the default model |
 | `shelp-macos-arm64.tar.gz` | macOS binary without a model (used by `install.sh`) |
@@ -86,11 +86,11 @@ are kept in git):
 
 ### Debian / Ubuntu (.deb)
 
-Download `shelp_amd64.deb` (or `shelp_arm64.deb`) and `shelp-model-g270-v2_all.deb`, then install
+Download `shelp_amd64.deb` (or `shelp_arm64.deb`) and `shelp-model-g270-v4_all.deb`, then install
 both with one command:
 
 ```sh
-sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb
+sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v4_all.deb
 ```
 
 Both files go in the same command because `shelp` depends on a model package, and apt can only
@@ -124,8 +124,9 @@ fails. Use the quick install or the `.pkg` for now.
 
 ## Install with a specific model
 
-Every install path gives you **`shelp:g270-v2`** (latest, default) unless you pick another
-model. The choices are `g270-v2`, `s135` (about half the size, twice as fast) and `g270` (v1).
+Every install path gives you **`shelp:g270-v4`** (latest, default) unless you pick another
+model. The choices are `g270-v4`, `s135` (about half the size, twice as fast), and the older `g270-v2` and
+`g270` (v1).
 Model files are on Hugging Face, [huggingface.co/Kanai2003/shelp](https://huggingface.co/Kanai2003/shelp),
 one folder per model with its license files.
 
@@ -134,15 +135,18 @@ one folder per model with its license files.
   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --model s135
   curl -fsSL https://github.com/Kanai2003/shelp/releases/latest/download/install.sh | sh -s -- --model g270
   ```
-  `g270` (v1) has no package; the script puts its file in `~/.local/share/shelp/models` next to
-  g270-v2.
+  `g270-v2` and `g270` have no package; the script puts the file in `~/.local/share/shelp/models` next to
+  g270-v4.
+- **Upgrading from 0.2:** the new default model is installed next to the old one. To free 290 MB:
+  `sudo apt remove shelp-model-g270-v2`, or delete `~/.local/share/shelp/models/shelp-g270-v2.gguf`.
+  If `model = "g270-v2"` is in your config, shelp keeps using that model until you remove the line.
 - **Debian/Ubuntu packages:** install the model package you want together with shelp (any one
   of them satisfies shelp's dependency; you can add more later):
   ```sh
   sudo apt install ./shelp_amd64.deb ./shelp-model-s135_all.deb                   # s135 only
-  sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v2_all.deb ./shelp-model-s135_all.deb  # both
+  sudo apt install ./shelp_amd64.deb ./shelp-model-g270-v4_all.deb ./shelp-model-s135_all.deb  # both
   ```
-- **macOS `.pkg`:** brings g270-v2. Add another model with `models/download.sh`
+- **macOS `.pkg`:** brings g270-v4. Add another model with `models/download.sh`
   or one `curl` (below).
 - **Any system, by hand:** put the file in `~/.local/share/shelp/models/` (one of the folders
   shelp searches):
@@ -151,12 +155,12 @@ one folder per model with its license files.
   curl -fL -o ~/.local/share/shelp/models/shelp-s135.gguf \
     https://huggingface.co/Kanai2003/shelp/resolve/main/shelp-s135/shelp-s135.gguf
   # or, from a checkout of this repository (checks SHA256SUMS):
-  models/download.sh s135        # also: g270-v2 (default), g270, all
+  models/download.sh s135        # also: g270-v4 (default), g270-v2, g270, all
   ```
 
 **Choosing the model shelp uses** (highest priority first): `shelp --model s135 ...` for one
 request, `export SHELP_MODEL=s135`, or `model = "s135"` in `~/.config/shelp/config.toml`.
-With none of these, shelp uses g270-v2, or whichever model is installed if g270-v2 is not.
+With none of these, shelp uses g270-v4, or whichever model is installed if g270-v4 is not.
 `shelp models` lists what is installed.
 
 ## Uninstall
@@ -164,7 +168,7 @@ With none of these, shelp uses g270-v2, or whichever model is installed if g270-
 ```sh
 shelp stop
 # Debian / Ubuntu
-sudo apt remove shelp shelp-model-g270-v2 shelp-model-s135
+sudo apt remove shelp shelp-model-g270-v4 shelp-model-s135
 rm -f ~/.local/share/shelp/models/shelp-*.gguf   # models you copied in by hand
 # macOS, installed from the .pkg
 sudo /usr/local/share/shelp/uninstall.sh
@@ -182,6 +186,7 @@ from source):
 
 ```sh
 # Debian/Ubuntu: sudo apt install cmake clang libclang-dev
+# Alpine:        doas apk add rust cargo cmake clang-dev g++ make
 # macOS:         xcode-select --install && brew install cmake
 cd app
 cargo build --release

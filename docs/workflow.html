@@ -359,7 +359,7 @@
 
       <div id="n-2" class="node" style="left:446px; top:20px; width:364px; height:132px;">
         <div class="n-head"><span class="n-title">2. CLI, Config &amp; Detection</span><span class="n-tag">PARSE</span></div>
-        <div class="n-desc">Reads <code>config.toml</code> &amp; env vars, detects OS (<code>debian</code>/<code>macos</code>) &amp; shell (<code>bash</code>/<code>zsh</code>), selects model.</div>
+        <div class="n-desc">Reads <code>config.toml</code> &amp; env vars, detects the system (<code>debian</code>, <code>arch</code>, <code>fedora</code>, <code>macos</code>, ...) &amp; shell, selects model.</div>
         <div class="n-file">src/main.rs · config.rs · detect.rs · models.rs</div>
       </div>
 
@@ -437,9 +437,9 @@ const STEPS = {
     node: "n-2", wires: ["w-12"], color: "teal",
     label: "STEP 2 · CLI, CONFIG & OS/SHELL DETECTION",
     title: "Parses CLI flags, config.toml, and detects environment",
-    detail: "protect_request_words() ensures `shelp stop docker` isn't mistaken for `shelp stop`. Loads `~/.config/shelp/config.toml` and env overrides, detects `debian`/`macos` and `bash`/`zsh`, and resolves the target GGUF model.",
+    detail: "protect_request_words() ensures `shelp stop docker` isn't mistaken for `shelp stop`. Loads `~/.config/shelp/config.toml` and env overrides, detects the system (`debian`, `arch`, `fedora`, `macos`, ...) and the shell, and resolves the target GGUF model.",
     files: "Files: app/src/main.rs · app/src/config.rs · app/src/detect.rs · app/src/models.rs",
-    term: `<span class="t-dim"># resolved runtime context</span>\nos="debian"  shell="bash"  model="g270-v2"\nlookup=true  idle_timeout=300s`
+    term: `<span class="t-dim"># resolved runtime context</span>\nos="debian"  shell="bash"  model="g270-v4"\nlookup=true  idle_timeout=300s`
   },
   3: {
     node: "n-3", wires: ["w-23"], color: "green",
@@ -463,7 +463,7 @@ const STEPS = {
     title: "Connects to daemon.sock (auto-starts daemon if asleep)",
     detail: "Tries connecting to `$XDG_RUNTIME_DIR/shelp/daemon.sock`. If no daemon is listening, spawns `<shelp> daemon --idle-timeout 300` detached with setsid(), polls until ready, and writes one JSON Request::Ask line.",
     files: "Files: app/src/client.rs · app/src/protocol.rs",
-    term: `<span class="t-dim">-> daemon.sock:</span>\n{"op":"ask","model":"g270-v2","os":"debian","shell":"bash","request":"find me files biger than 100mb"}`
+    term: `<span class="t-dim">-> daemon.sock:</span>\n{"op":"ask","model":"g270-v4","os":"debian","shell":"bash","request":"find me files biger than 100mb"}`
   },
   5: {
     node: "n-5", wires: ["w-45"], color: "orange",
@@ -471,7 +471,7 @@ const STEPS = {
     title: "Keeps GGUF loaded in RAM across requests",
     detail: "Holds an exclusive flock on `daemon.lock`. Loads the GGUF file on the first request (~1s) and keeps it hot for instant follow-ups; swaps if you pass `--model s135` and exits automatically after 300s idle.",
     files: "Files: app/src/daemon.rs · app/src/models.rs",
-    term: `<span class="t-dim">daemon (pid 4182):</span> model shelp:g270-v2 hot in RAM\nload_ms=0 (warm)  idle_timeout=300s`
+    term: `<span class="t-dim">daemon (pid 4182):</span> model shelp:g270-v4 hot in RAM\nload_ms=0 (warm)  idle_timeout=300s`
   },
   6: {
     node: "n-6", wires: ["w-56"], color: "orange",

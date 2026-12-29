@@ -30,7 +30,7 @@ described in `../models/`; packaging is in `../packaging/`.
 | `src/engine.rs` | llama.cpp backend (greedy, 200 tokens max) |
 | `src/prompt.rs` | prompt layout and answer parser; byte-identical with [`training/prompt_format.py`](../training/prompt_format.py) |
 | `src/models.rs` | known models and the model search path |
-| `src/guard.rs` | risky-pattern check that raises `safe` to `confirm` (port of `CONFIRM_MARKERS` in `../dataset/prepare.py` and `../dataset/v2/lib/policy.py`, plus additions) |
+| `src/guard.rs` | risky-pattern check that raises `safe` to `confirm` (port of `CONFIRM_MARKERS` in `../dataset/v1/prepare.py` and `../dataset/v2/lib/policy.py`, plus additions) |
 | `src/size.rs` | takes the file size for `find -size` from the request, not from the model |
 | `src/config.rs`, `src/detect.rs` | config file, OS and shell detection |
 | `src/hooks.rs`, `shell/` | `shelp init bash\|zsh` hooks |

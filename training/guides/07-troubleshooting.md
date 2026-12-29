@@ -58,7 +58,7 @@ You opened the g270 notebook with s135 settings, or the other way round. Re-impo
 right notebook, or fix `slug`/`name`/`chat_format` in cell 1. Simplest: don't edit those.
 
 **On the laptop, `pack_dataset.py` says `data/variants is older than data/final`.**
-Run `python3 make_variants.py` in `dataset/`, then pack again.
+Run `python3 make_variants.py` in `dataset/v1/`, then pack again.
 
 ## Hugging Face access (cells 5 and 6)
 

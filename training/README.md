@@ -3,9 +3,9 @@
 Everything needed to fine-tune the shelp models on a free cloud GPU, and then run them in
 Ollama on your laptop.
 
-> **v2 (current):** LoRA instead of a full fine-tune, early stopping on held-out task
-> families, a small general-chat mix, and Kaggle *version runs* started from the command
-> line: `training/kaggle/run_v2.sh g270`. Read **[guide 08](guides/08-v2-lora-version-runs.md)**.
+> **v4 (current, app 0.3.0):** one full fine-tune on the v2 and v3 datasets together. Read
+> **[notebooks/v4](notebooks/v4/README.md)**. v2 was a LoRA run with early stopping on held-out
+> task families, started as Kaggle *version runs*: **[guide 08](guides/08-v2-lora-version-runs.md)**.
 > Guides 01–07 below describe the v1 click-through flow (still valid for accounts, Ollama
 > and troubleshooting).
 
@@ -43,6 +43,7 @@ flowchart TD
 | 07 | [Troubleshooting](guides/07-troubleshooting.md) | error messages and their fixes | as needed |
 | 08 | [v2: LoRA as Kaggle version runs](guides/08-v2-lora-version-runs.md) | v2 hyperparameters and why, CLI-only training, what to check, comparing with v1 | 5 min + 2–4 h unattended |
 | 09 | [shelp-dataset-v2 on Kaggle](guides/09-v2-dataset-kaggle.md) | upload `shelp-dataset-v2-kaggle.zip`, import `shelp_g270_lora_v2.ipynb`, HF_TOKEN secret, Save & Run All | 10 min + 4–8 h unattended |
+| 10 | [shelp-dataset-v3 on Kaggle](guides/10-v3-dataset-kaggle.md) | the same with six systems: `shelp-dataset-v3.zip`, `shelp_g270_lora_v3.ipynb` | 10 min + up to 8 h unattended |
 
 Do `shelp:s135` first. It's faster, needs no Hugging Face token, and shows you the whole
 process end to end. Then do `shelp:g270`.
@@ -55,12 +56,14 @@ training/
 ├── prompt_format.py               ✎ THE prompt layout: system prompt, os/shell/request, answer lines + parser.
 │                                    Used by dataset/ scripts, eval/eval_ollama.py and the notebooks (via the zip);
 │                                    app/src/prompt.rs is a byte-exact Rust copy. Change both or neither.
-├── guides/                        step-by-step guides 01–09
+├── guides/                        step-by-step guides 01–10
 ├── notebooks/
 │   ├── shelp_s135_train.ipynb     v1, ready to run on Kaggle or Colab
 │   ├── shelp_g270_train.ipynb
-│   └── v2/                        v2 LoRA notebooks: shelp_{g270,s135,q500}_v2_train.ipynb (guide 08),
+│   ├── v2/                        v2 LoRA notebooks: shelp_{g270,s135,q500}_v2_train.ipynb (guide 08),
 │                                    shelp_g270_lora_v2.{py,ipynb} for shelp-dataset-v2 (guide 09)
+│   ├── v3/                        shelp_g270_lora_v3.{py,ipynb} for shelp-dataset-v3, scores per system (guide 10)
+│   └── v4/                        shelp_g270_train_v4.ipynb and its sources: v2 and v3 data together, the default model since 0.3.0
 ├── kaggle/                        v2 CLI flow
 │   ├── run_v2.sh                  dataset create/version → kernels push → poll → kernels output
 │   ├── dataset-metadata.json      template for <user>/shelp-data-v2 (private)
@@ -68,9 +71,10 @@ training/
 ├── scripts/
 │   ├── make_notebooks_v2.py       regenerates the v2 notebooks AND the kernel-metadata templates
 │   ├── smoke_test_v2.py           runs every v2 notebook cell on a laptop CPU (2 steps, tiny slice)
-│   ├── pack_dataset.py            dataset/data/variants → upload/shelp-data.zip
-│   ├── pack_v2_kaggle.py          dataset/shelp-dataset-v2/ → upload/shelp-dataset-v2-kaggle.zip (guide 09)
-│   ├── py_to_ipynb.py             percent-format .py → .ipynb (shelp_g270_lora_v2)
+│   ├── pack_dataset.py            dataset/v1/data/variants → upload/shelp-data.zip
+│   ├── pack_v2_kaggle.py          dataset/v2/shelp-dataset-v2/ → upload/shelp-dataset-v2-kaggle.zip (guide 09)
+│   ├── check_scoring_v3.py        tests the v3 notebook's scoring and prompts without a model
+│   ├── py_to_ipynb.py             percent-format .py → .ipynb (shelp_g270_lora_v2, shelp_g270_lora_v3)
 │   ├── install_in_ollama.sh       .gguf → models/<slug>/ → ollama create → test → eval/results/
 │   ├── convert_to_gguf.sh         fallback: Hugging Face folder → models/<slug>/<slug>.gguf on the laptop
 │   ├── fix_gemma_gguf_tokenizer.py  v1 only: repairs the Gemma GGUF's tokenizer table (see guide 06)

@@ -16,13 +16,28 @@ pub struct ModelInfo {
     pub chat_format: ChatFormat,
     /// Which training recipe the prompt follows (v1 system prompt, or v2 without one).
     pub style: PromptStyle,
+    /// Knows every system in `detect::OS_NAMES` and ash; older models only Debian, macOS, bash and zsh.
+    pub all_systems: bool,
     pub base_model: &'static str,
     pub license: &'static str,
 }
 
-pub const DEFAULT_MODEL: &str = "g270-v2";
+pub const DEFAULT_MODEL: &str = "g270-v4";
 
 pub const MODELS: &[ModelInfo] = &[
+    ModelInfo {
+        // v4: Gemma 3 270M trained on shelp-dataset-v2 and shelp-dataset-v3 together
+        // (training/notebooks/v4/).
+        key: "g270-v4",
+        name: "shelp:g270-v4",
+        file: "shelp-g270-v4.gguf",
+        deb_package: "shelp-model-g270-v4",
+        chat_format: ChatFormat::Gemma,
+        style: PromptStyle::V2,
+        all_systems: true,
+        base_model: "google/gemma-3-270m-it",
+        license: "Gemma Terms of Use (https://ai.google.dev/gemma/terms)",
+    },
     ModelInfo {
         // v2: LoRA on Gemma 3 270M, shelp-dataset-v2 (training/notebooks/v2/shelp_g270_lora_v2.ipynb).
         key: "g270-v2",
@@ -31,6 +46,7 @@ pub const MODELS: &[ModelInfo] = &[
         deb_package: "shelp-model-g270-v2",
         chat_format: ChatFormat::Gemma,
         style: PromptStyle::V2,
+        all_systems: false,
         base_model: "google/gemma-3-270m-it",
         license: "Gemma Terms of Use (https://ai.google.dev/gemma/terms)",
     },
@@ -41,6 +57,7 @@ pub const MODELS: &[ModelInfo] = &[
         deb_package: "shelp-model-g270",
         chat_format: ChatFormat::Gemma,
         style: PromptStyle::V1,
+        all_systems: false,
         base_model: "google/gemma-3-270m-it",
         license: "Gemma Terms of Use (https://ai.google.dev/gemma/terms)",
     },
@@ -51,10 +68,22 @@ pub const MODELS: &[ModelInfo] = &[
         deb_package: "shelp-model-s135",
         chat_format: ChatFormat::ChatMl,
         style: PromptStyle::V1,
+        all_systems: false,
         base_model: "HuggingFaceTB/SmolLM2-135M-Instruct",
         license: "Apache-2.0",
     },
 ];
+
+impl ModelInfo {
+    /// The system and shell to name in the prompt: an older model gets the nearest one it knows.
+    pub fn names(&self, os: &'static str, shell: &'static str) -> (&'static str, &'static str) {
+        match (self.all_systems, os) {
+            (true, _) => (os, shell),
+            (false, "macos") => (os, if shell == "ash" { "bash" } else { shell }),
+            (false, _) => ("debian", if shell == "ash" { "bash" } else { shell }),
+        }
+    }
+}
 
 /// Accepts "g270", "shelp:g270", "shelp-g270" (any case).
 pub fn lookup(name: &str) -> Option<&'static ModelInfo> {
@@ -142,6 +171,16 @@ pub fn install_hint(model: &ModelInfo) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn older_models_get_names_they_know() {
+        let (v4, v2) = (lookup("g270-v4").unwrap(), lookup("g270-v2").unwrap());
+        assert_eq!(v4.names("arch", "zsh"), ("arch", "zsh"));
+        assert_eq!(v4.names("alpine", "ash"), ("alpine", "ash"));
+        assert_eq!(v2.names("arch", "zsh"), ("debian", "zsh"));
+        assert_eq!(v2.names("alpine", "ash"), ("debian", "bash"));
+        assert_eq!(v2.names("macos", "zsh"), ("macos", "zsh"));
+    }
 
     #[test]
     fn default_falls_back_to_an_installed_model() {

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Stage the released model files for packaging:
-#   dist/models/shelp-g270-v2.gguf (default), dist/models/shelp-s135.gguf, dist/models/SHA256SUMS
+#   dist/models/shelp-g270-v4.gguf (default), dist/models/shelp-s135.gguf, dist/models/SHA256SUMS
 #
-#   packaging/stage-models.sh [--from-dir DIR] [--out dist/models] [--only g270-v2|s135|g270] [--download]
+#   packaging/stage-models.sh [--from-dir DIR] [--out dist/models] [--only g270-v4|s135|g270-v2|g270] [--download]
 #
 # Source for each model, first match wins:
 #   1. --from-dir DIR            DIR/shelp-<m>.gguf (release asset names)
-#   2. local repo build          models/v2/shelp-g270-v2-q8_0.gguf, models/shelp-<m>/...
+#   2. local repo build          models/v4/shelp-g270-v4-q8_0.gguf (v2: models/v2/), models/shelp-<m>/...
 #                                g270: ONLY shelp-g270-fixed.gguf (the local shelp-g270.gguf
 #                                has a broken tokenizer and is never used); s135: shelp-s135.gguf
 #   3. Hugging Face              https://huggingface.co/Kanai2003/shelp (public)
 #                                <base>/shelp-<m>/shelp-<m>.gguf, verified against <base>/SHA256SUMS
 #                                (base: $SHELP_MODELS_URL, default .../resolve/main)
-# --download skips step 2 (CI-style: published files only). The repository also carries the v1
-# shelp-g270.gguf; it is not packaged by default (stage it with --only g270).
+# --download skips step 2 (CI-style: published files only). The repository also carries the older
+# shelp-g270-v2.gguf and shelp-g270.gguf; they are not packaged by default (stage them with --only).
 # Files are hard-linked when on the same filesystem, else copied.
 set -euo pipefail
 
@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-MODELS=(g270-v2 s135)
+MODELS=(g270-v4 s135)
 [ -n "$ONLY" ] && MODELS=("$ONLY")
 mkdir -p "$OUT"
 
@@ -51,7 +51,7 @@ local_candidate() {
   local m="$1" base
   for base in "$REPO/models" "$REPO/dataset/models"; do
     case "$m" in
-      g270-v2) [ -f "$base/v2/shelp-g270-v2-q8_0.gguf" ] && { echo "$base/v2/shelp-g270-v2-q8_0.gguf"; return; } ;;
+      g270-v[24]) [ -f "$base/${m#g270-}/shelp-$m-q8_0.gguf" ] && { echo "$base/${m#g270-}/shelp-$m-q8_0.gguf"; return; } ;;
       g270) [ -f "$base/shelp-g270/shelp-g270-fixed.gguf" ] && { echo "$base/shelp-g270/shelp-g270-fixed.gguf"; return; } ;;
       s135) [ -f "$base/shelp-s135/shelp-s135.gguf" ] && { echo "$base/shelp-s135/shelp-s135.gguf"; return; } ;;
     esac

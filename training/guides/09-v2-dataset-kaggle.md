@@ -32,7 +32,7 @@ aren't control tokens in the GGUF. You don't need `fix_gemma_gguf_tokenizer.py` 
 
 | Where | What | In git |
 |---|---|---|
-| `dataset/shelp-dataset-v2/` | the unzipped bundle (209 MB): data, `families.jsonl`, `lookup.jsonl`, `source/`, docs | no |
+| `dataset/v2/shelp-dataset-v2/` | the unzipped bundle (209 MB): data, `families.jsonl`, `lookup.jsonl`, `source/`, docs | no |
 | `training/upload/shelp-dataset-v2-kaggle.zip` | upload zip (32 MB): `train`, `train_small`, `valid`, `test`, `test_paraphrase`, `test_tldr`, `test_regression`, `stats.json` | no |
 | `training/scripts/pack_v2_kaggle.py` | rebuilds that zip, checks row counts against `stats.json` | yes |
 | `training/notebooks/v2/shelp_g270_lora_v2.{py,ipynb}` | the notebook | yes |
@@ -78,7 +78,7 @@ Runs every cell in ~5 minutes with a cached copy of the base model (no token nee
 SNAP=$(echo ~/.cache/huggingface/hub/models--unsloth--gemma-3-270m-it/snapshots/*)
 mkdir -p /tmp/shelp-smoke && cd /tmp/shelp-smoke
 SHELP_SKIP_INSTALL=1 SHELP_ALLOW_CPU=1 SHELP_MODEL=$SNAP HF_HUB_OFFLINE=1 \
-SHELP_DATA=~/Dev/projects/SHELP/dataset/shelp-dataset-v2 SHELP_TRAIN_LIMIT=200 SHELP_MAX_STEPS=2 \
+SHELP_DATA=~/Dev/projects/SHELP/dataset/v2/shelp-dataset-v2 SHELP_TRAIN_LIMIT=200 SHELP_MAX_STEPS=2 \
 SHELP_EVAL_ROWS=4 SHELP_LLAMA_CPP=~/Dev/projects/SHELP/training/.cache/llama.cpp \
 ~/Dev/projects/SHELP/training/.cache/venv/bin/python ~/Dev/projects/SHELP/training/notebooks/v2/shelp_g270_lora_v2.py
 ```

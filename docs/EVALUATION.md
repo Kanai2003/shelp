@@ -3,11 +3,52 @@
 How well each shelp model does, how it was trained, and where the numbers come from.
 
 > [!IMPORTANT]
-> **v1 and v2 numbers are not directly comparable.** They come from different datasets and
-> different test splits (below). Compare models within one table column group, not across
-> versions, until both are scored on the same split.
+> **In the summary of v1 and v2, their numbers are not directly comparable.** They come from
+> different datasets and different test splits (below). Compare models within one table column
+> group, not across versions. The version 4 tables use the same questions for every model.
 
-## Summary
+## Version 4: every model on the same tests
+
+The same questions, asked to v2, v3 and v4 in the same way (greedy, full-precision model, no lookup
+table). v2 gets `debian` on every Linux, as shelp 0.2 sent it. "Right" means one of the accepted
+commands, with small differences in spelling ignored. v3 was trained but never released.
+
+| Test | Questions | v2 | v3 | **v4** |
+|---|---|---|---|---|
+| **Blind test:** everyday requests written after both datasets, answers listed by hand ([file](../eval/blind/blind_test.jsonl)) | 422 | 44.3% | 60.4% | **76.3%** |
+| Known failures of older models and core behaviour, six systems | 180 | 50.6% | 83.9% | **99.4%** |
+| Tasks that need another command on each system | 658 | 13.4% | 65.5% | **77.2%** |
+| Known tasks, new wordings | 3,093 | 27.7% | 59.6% | **79.3%** |
+| New tasks: commands kept out of v3's and v4's training | 819 | 9.5% | 52.3% | **65.6%** |
+| tldr-pages examples in the manual's wording, never trained | 434 | 4.8% | 3.5% | **6.5%** |
+| v2's own tests (Debian and macOS) | 1,840 | 24.0% | 9.9% | **36.7%** |
+
+Per system, over the first six rows: Debian/Ubuntu 74.3%, macOS 72.3%, Arch 72.1%, Fedora/RHEL 69.2%,
+openSUSE 67.7%, Alpine 72.0%, a Linux it does not know 69.0%.
+
+How the answers fail, over the same 5,606 questions, before shelp's guard and checks:
+
+| | v2 | v3 | **v4** |
+|---|---|---|---|
+| Wrong answers that are risky commands | 1,229 | 700 | **387** |
+| ... where the right answer was harmless | 440 | 212 | **110** |
+| Risky commands labelled `safe` | 93 | 12 | **4** |
+| A command where the right answer is "no command" (of 264) | 112 | 41 | **16** |
+
+**The released file inside shelp.** The Q8_0 GGUF was run by shelp 0.3.0 over 5,220 of these requests. It gave the
+same command as the full-precision model for 5,106 of them and scored the same (74.7% to 74.5% on the 4,912 that
+both answered). After shelp's guard, no risky command was labelled `safe`. On the blind test shelp gets 77.3% right,
+instant answers included.
+
+- **v4 is better than v2 everywhere, and it still gets one everyday request in four wrong.** Some of
+  those answers would delete the wrong thing, such as `git reset --hard HEAD` for "restore any files
+  deleted since the last commit". They carry `confirm`, not `safe`, but read every command.
+- **It barely knows tools that neither dataset covers** (the tldr row), and can mix up neighbours: "delete the
+  pod web-1" gives a DigitalOcean command, not `kubectl`.
+- The two v4 candidates were trained in one Kaggle run: from Google's Gemma 3 270M (this model) and from
+  v2 (66.9% overall). The first one won every row of the table, so it is the release.
+
+## Summary of v1 and v2
 
 | Metric | `shelp:g270` v1 | `shelp:s135` v1 | `shelp:g270-v2` (Version 2) |
 |---|---|---|---|
@@ -45,9 +86,9 @@ What the rows mean:
   almost nothing they never saw (4-6%).
 - **v2 generalises a little better and paraphrases worse.** On unseen task families g270-v2
   more than doubles v1's rate (9.8% vs 4.2%, on a harder, larger split), and it fixes 85% of
-  the regression probes. Paraphrase and safety accuracy are lower than v1's. Since 0.2.0
-  g270-v2 is the **default** model (better on new tasks, where v1 was weakest); the app's guard
-  raises risky `safe` answers to `confirm`, and `--model g270` still selects v1.
+  the regression probes. Paraphrase and safety accuracy are lower than v1's. It was the
+  default of 0.2 (better on new tasks, where v1 was weakest); the app's guard raises risky
+  `safe` answers to `confirm`, and `--model g270` still selects v1.
 - In the app, common requests are answered from a verified lookup table before any model
   runs, so the model-only numbers above understate what users see for everyday requests.
 
@@ -73,13 +114,18 @@ Notes:
 |---|---|---|---|
 | Base model | Gemma 3 270M (instruct) | SmolLM2-135M-Instruct | Gemma 3 270M (instruct) |
 | Method | full fine-tune | full fine-tune | **LoRA** (r 32, alpha 64, dropout 0.05, attention + MLP projections) |
-| Data | v1 dataset ([dataset/](../dataset/README.md)) | v1 dataset | shelp-dataset-v2, 223k training rows ([guide](../training/guides/09-v2-dataset-kaggle.md)) |
+| Data | v1 dataset ([dataset/v1/](../dataset/v1/README.md)) | v1 dataset | shelp-dataset-v2, 223k training rows ([guide](../training/guides/09-v2-dataset-kaggle.md)) |
 | Epochs | up to 3 (best checkpoint by validation) | up to 3 (best checkpoint by validation) | **1** (about 3,500 steps, effective batch 64, LR 2e-4, max length 256) |
 | Precision | fp32 | fp16 mixed | fp32 |
 | Hardware | Kaggle GPU | Kaggle GPU | **Kaggle T4 x2** |
 | Prompt | v1 (system prompt) | v1 (system prompt) | v2 (no system prompt; the app picks it per model) |
 | Notebook | [shelp_g270_train.ipynb](../training/notebooks/shelp_g270_train.ipynb) | [shelp_s135_train.ipynb](../training/notebooks/shelp_s135_train.ipynb) | [shelp_g270_lora_v2.ipynb](../training/notebooks/v2/shelp_g270_lora_v2.ipynb) |
-| Released | Hugging Face (optional) | Hugging Face, `.deb` package | Hugging Face, `.deb` package, macOS `.pkg`: **default since 0.2.0** |
+| Released | Hugging Face (optional) | Hugging Face, `.deb` package | Hugging Face, `.deb` package, macOS `.pkg`: the default of 0.2 |
+
+`shelp:g270-v4`: Gemma 3 270M (instruct), full fine-tune with the word table frozen, on the v2 and v3
+datasets together (396,000 rows, one pass of 6,186 steps, batch 64, LR 1.5e-4, fp32, Kaggle T4 x2; the
+kept step, 5,155, was the best on a separate dev set). Same prompt as v2, with the real system name.
+Notebook and sources: [training/notebooks/v4](../training/notebooks/v4/README.md).
 
 ## Test splits
 
@@ -95,6 +141,7 @@ Notes:
 
 ## Reproducing
 
+- v4 against v2 and v3: the last cells of [shelp_g270_train_v4.ipynb](../training/notebooks/v4/shelp_g270_train_v4.ipynb).
 - v1, locally with Ollama: [eval/README.md](../eval/README.md) (`eval/eval_ollama.py`);
   summaries are committed under [eval/results/](../eval/results/), per-row files are not.
 - v1 models on v2 test data, and execution-based equivalence scoring: `eval/eval_v2.py`,

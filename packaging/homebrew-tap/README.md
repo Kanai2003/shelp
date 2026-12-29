@@ -16,7 +16,7 @@ brew tap kanai2003/tap
 brew install shelp
 ```
 
-This installs the `shelp` binary and the default model `shelp-g270-v2.gguf`
+This installs the `shelp` binary and the default model `shelp-g270-v4.gguf`
 (into `$(brew --prefix)/share/shelp/models`).
 
 Or, with the universal install script (uses Homebrew when it is there):
@@ -90,7 +90,7 @@ shelp 0.1.0 and its v1 models are a preview. Always read a command before you ru
 - shelp: MIT OR Apache-2.0, at your option. This tap: MIT (see [LICENSE](LICENSE)).
 - shelp links [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); its license ships in
   `$(brew --prefix)/share/doc/shelp/`.
-- The default model `shelp-g270-v2` is a fine-tune of Gemma 3 270M. Gemma is provided under and
+- The default model `shelp-g270-v4` is a fine-tune of Gemma 3 270M. Gemma is provided under and
   subject to the Gemma Terms of Use found at
   [ai.google.dev/gemma/terms](https://ai.google.dev/gemma/terms); use must also follow the
   [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).

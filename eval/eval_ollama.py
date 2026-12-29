@@ -5,7 +5,7 @@
     python3 eval/eval_ollama.py                        # both default models, test split
     python3 eval/eval_ollama.py --models smollm2:135m --split valid --limit 20
     python3 eval/eval_ollama.py --models shelp:g270 --run-name g270-test \\
-        --eval-file dataset/data/variants/shelp-g270/rows/test.jsonl
+        --eval-file dataset/v1/data/variants/shelp-g270/rows/test.jsonl
 
 (Run from the repository root; it works from any folder.)
 
@@ -374,7 +374,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--models", nargs="+", default=["smollm2:135m", "gemma3:270m"])
     ap.add_argument("--split", choices=["test", "valid", "both"], default="test")
-    ap.add_argument("--eval-file", help="custom eval rows (same fields as dataset/data/final/rows/*.jsonl)")
+    ap.add_argument("--eval-file", help="custom eval rows (same fields as dataset/v1/data/final/rows/*.jsonl)")
     ap.add_argument("--limit", type=int, help="only the first N rows (quick try)")
     ap.add_argument("--max-tokens", type=int, default=128)
     ap.add_argument("--host", default="http://localhost:11434")
@@ -389,7 +389,7 @@ def main():
         files = [Path(args.eval_file)]
     else:
         names = ["valid", "test"] if args.split == "both" else [args.split]
-        files = [ROOT / "dataset" / "data" / "final" / "rows" / f"{n}.jsonl" for n in names]
+        files = [ROOT / "dataset" / "v1" / "data" / "final" / "rows" / f"{n}.jsonl" for n in names]
     rows = [json.loads(line) for f in files for line in open(f)]
     if args.limit:
         rows = rows[: args.limit]
