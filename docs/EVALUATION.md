@@ -98,11 +98,24 @@ End-to-end local CPU latency measured from the committed evaluation runs and app
 
 | Path / Model | Backend | Split (rows) | Median | Mean | p95 | Source |
 |---|---|---|---|---|---|---|
-| Verified lookup hit | Precompiled `shelp` binary | Embedded common table | ~0.3 ms | — | — | [app/DESIGN.md](../app/DESIGN.md) |
+| Verified lookup hit (table match only, not the whole command) | Precompiled `shelp` binary | Embedded common table | ~0.3 ms | — | — | [app/DESIGN.md](../app/DESIGN.md) |
 | Cold model load (first miss) | `shelp` daemon (`llama.cpp`) | — | ~1 s | — | — | [docs/USAGE.md](USAGE.md) |
 | `shelp:g270` (warm) | `shelp` app (4 CPU threads) | `v2 test` (1,538) | 416 ms | 433 ms | 601 ms | [summary.md](../eval/results/v1-on-v2test-app-g270/summary.md) |
 | `shelp:g270` (lookup + warm model) | `shelp` app (4 CPU threads) | `v2 common` (2,280) | 575 ms | 595 ms | 942 ms | [summary.md](../eval/results/v1-on-v2common-app-g270/summary.md) |
 | `shelp:s135` (warm) | `ollama` (local Q8_0) | `v2 test` (1,538) | 270 ms | 306 ms | 427 ms | [summary.md](../eval/results/v1-on-v2test-s135/summary.md) |
+
+shelp 0.3.0 with the default model `shelp:g270-v4`, timed as the full command (from start to printed
+answer) on the 422 requests of the [blind test](../eval/blind/blind_test.jsonl), on a laptop CPU (Ryzen 5 5500U, 4 threads):
+
+| Path | Requests | Median | p95 | p99 |
+|---|---|---|---|---|
+| Default: lookup table, then warm model | 422 | 374 ms | 706 ms | 1,051 ms |
+| Warm model only (`--no-lookup`), asked twice | 844 | 388 ms | 693 ms | 1,094 ms |
+| Default, requests answered by the lookup table | 93 | 7 ms | 13 ms | 14 ms |
+
+Source: [summary.md](../eval/results/v4-latency-blind/summary.md), timed with
+[eval/latency.py](../eval/latency.py). One request at a time, on a laptop in normal use; p99 rests on a few slow answers.
+These times are not directly comparable with the v1 rows above, which used other requests.
 
 Notes:
 - Once a model is loaded, the Unix-socket daemon keeps it warm in memory for `300 s` idle (`idle_timeout`) so subsequent requests avoid the ~1 s cold load.

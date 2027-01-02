@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "eval": "blind_test.jsonl",
+    "version": "shelp 0.3.0",
+    "model": "g270-v4",
+    "cpu": "AMD Ryzen 5 5500U with Radeon Graphics",
+    "threads": 4,
+    "date": "2027-01-02T20:48:02",
+    "note": "Timed on a laptop in normal use, with the installed 0.3.0 package, by the script that `eval/latency.py` was made from: same passes and same timing, but using the normal shelp daemon instead of a private one. With 422 requests, p99 rests on the 4 or 5 slowest answers."
+  },
+  "results": {
+    "default": {
+      "requests": 422,
+      "median_ms": 373.6,
+      "p95_ms": 706.0,
+      "p99_ms": 1050.6,
+      "max_ms": 1399.5
+    },
+    "model_only": {
+      "requests": 844,
+      "median_ms": 387.6,
+      "p95_ms": 693.1,
+      "p99_ms": 1093.6,
+      "max_ms": 1505.3
+    },
+    "default_lookup_hits": {
+      "requests": 93,
+      "median_ms": 7.0,
+      "p95_ms": 12.6,
+      "p99_ms": 13.9,
+      "max_ms": 15.5
+    },
+    "default_model_answers": {
+      "requests": 329,
+      "median_ms": 410.1,
+      "p95_ms": 727.9,
+      "p99_ms": 1194.4,
+      "max_ms": 1399.5
+    }
+  },
+  "passes": {
+    "model-1": {
+      "requests": 422,
+      "median_ms": 361.3,
+      "p95_ms": 632.8,
+      "p99_ms": 960.8,
+      "max_ms": 1292.9
+    },
+    "default": {
+      "requests": 422,
+      "median_ms": 373.6,
+      "p95_ms": 706.0,
+      "p99_ms": 1050.6,
+      "max_ms": 1399.5
+    },
+    "model-2": {
+      "requests": 422,
+      "median_ms": 415.8,
+      "p95_ms": 728.9,
+      "p99_ms": 1123.8,
+      "max_ms": 1505.3
+    }
+  }
+}

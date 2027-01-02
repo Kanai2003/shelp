@@ -14,6 +14,7 @@ eval/
 ├── README.md          this page
 ├── equivalence.py     is a predicted command equivalent to the expected one? (stdlib only, vendorable)
 ├── eval_v2.py         v2 scorer: ollama | shelp | app-model-only backends, breakdowns
+├── latency.py         median / p95 / p99 of the shelp app, full command time
 ├── compare.py         several runs side by side (markdown table)
 ├── rescore.py         re-score saved rows-*.jsonl with equivalence.py (no model needed)
 ├── eval_ollama.py     the v1 scorer (standard library only; the v1 training notebooks reuse its scoring functions)
@@ -23,6 +24,7 @@ eval/
     ├── test2-resources/   the same baseline with CPU/RAM tracking (the reference baseline)
     ├── v1/                the v1 release: COMPARISON.md, local_tests.md, s135-/g270-{test,valid}/, g270-asdownloaded-test/
     ├── v1-rescored/       the v1 runs re-scored with equivalence.py (v1-rescored-exec/: plus the Docker check)
+    ├── v4-latency-blind/  shelp 0.3.0 with g270-v4, timed on the blind test
     └── v1-on-v2test-*/    v1 models on the v2 test split (held-out families): the baseline for v2
 ```
 
@@ -278,6 +280,17 @@ python3 eval/compare.py eval/results/v1-on-v2test-g270 eval/results/v2-g270-test
 
 `RUN::MODEL` picks one model from a multi-model run. compare.py shows the headline rows plus
 correct % on the test split, held-out families, common / non-common, each OS, and lookup vs model.
+
+## Latency (`latency.py`)
+
+```bash
+python3 eval/latency.py --binary /usr/bin/shelp --model g270-v4 --run-name my-run   # about 9 minutes
+python3 eval/latency.py --limit 60                                                  # quick try
+```
+
+Times the whole command on the blind test, one request at a time, with the model already loaded and a
+private daemon. Close heavy programs first: the numbers depend on the machine and what else it is doing.
+Results: [EVALUATION.md](../docs/EVALUATION.md#latency).
 
 ← Dataset docs: [dataset/v1/docs/00-start-here.md](../dataset/v1/docs/00-start-here.md) ·
 Upkeep: [MAINTENANCE.md](../MAINTENANCE.md)
